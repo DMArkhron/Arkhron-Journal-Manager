@@ -1,5 +1,6 @@
 import { buildIndex, search, normalizeWorkspace, resolveTarget } from "./index.mjs";
 import { LANGUAGES, translate } from "./i18n.mjs";
+import { pageContent } from "./reader.mjs";
 
 const ID = "arkhron-journal-manager";
 const HUB = "arkhron-hub";
@@ -46,13 +47,19 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
       this.panel === "recent" ? this.state.recent.map(key => indexed.get(key)).filter(Boolean) :
         visible.filter(row => !row.pageId).sort((a,b) => a.folder.localeCompare(b.folder) || a.entry.localeCompare(b.entry));
     const rows = this.query.trim() ? search(visible, this.query) : browse;
-    const pages = current ? visible.filter(row => row.entryId === current.entryId && row.pageId) : [];
+    const entryPages = current ? visible.filter(row => row.entryId === current.entryId && row.pageId) : [];
+    const reading = current?.pageId ? current : entryPages[0];
+    const pages = entryPages.map(row => ({ ...row, active: row.key === reading?.key }));
+    const target = resolveTarget(game.journal, reading, game.user);
     return {
       query: this.query, listTitle: t(this.query.trim() ? "results" : this.panel), rows,
       panels: ["library","favorites","recent"].map(key => ({ key, title: t(key), active: key === this.panel && !this.query.trim() })),
       tabs: this.state.tabs.map(key => indexed.get(key)).filter(Boolean).map(row => ({ ...row, active: row.key === current?.key })),
       pages, current, bookmarked: current && this.state.favorites.includes(current.key),
-      preview: current?.text.slice(0, 1600)
+      reading, nativeKey: reading?.key ?? current?.key,
+      content: pageContent(target?.page, {
+        isGM: game.user.isGM, base: document.baseURI, route: path => foundry.utils.getRoute(path)
+      })
     };
   }
 
@@ -88,6 +95,13 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
   _onRender(context, options) {
     super._onRender(context, options);
     const root = this.element.querySelector(".ajm");
+    const video = root.querySelector("video[data-ajm-timestamp]");
+    video?.addEventListener("loadedmetadata", () => {
+      const volume = Number(video.dataset.ajmVolume);
+      if (Number.isFinite(volume)) video.volume = volume;
+      const start = Number(video.dataset.ajmTimestamp);
+      if (start > 0 && start < video.duration) video.currentTime = start;
+    }, { once: true });
     const input = root.querySelector("input[type=search]");
     if (this.searchPosition !== null) {
       input.focus({ preventScroll: true });

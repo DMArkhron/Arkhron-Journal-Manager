@@ -31,19 +31,31 @@
     <section class="ajm-reader">
       {{#with current}}
         <header class="ajm-reader-title">
-          <div>{{#if page}}<small>{{entry}}</small>{{/if}}<h2>{{#if page}}{{page}}{{else}}{{entry}}{{/if}}</h2></div>
+          <div>{{#if ../reading}}<small>{{entry}}</small>{{/if}}<h2>{{#if ../reading}}{{../reading.page}}{{else}}{{entry}}{{/if}}</h2></div>
           <button type="button" data-action-key="bookmark" data-key="{{key}}" aria-pressed="{{../bookmarked}}" title="{{#if ../bookmarked}}{{ajmT "unpin"}}{{else}}{{ajmT "pin"}}{{/if}}" aria-label="{{#if ../bookmarked}}{{ajmT "unpin"}}{{else}}{{ajmT "pin"}}{{/if}}">
             <i class="{{#if ../bookmarked}}fa-solid{{else}}fa-regular{{/if}} fa-star" aria-hidden="true"></i>
           </button>
-          <button type="button" class="ajm-primary" data-action-key="native" data-key="{{key}}">{{ajmT "native"}}</button>
+          <button type="button" class="ajm-primary" data-action-key="native" data-key="{{../nativeKey}}">{{ajmT "native"}}</button>
         </header>
         {{#if ../pages}}
           <nav class="ajm-pages" aria-label="{{ajmT "pages"}}">
-            {{#each ../pages}}<button type="button" data-action-key="page" data-key="{{key}}">{{page}}</button>{{/each}}
+            {{#each ../pages}}<button type="button" aria-pressed="{{active}}" data-action-key="page" data-key="{{key}}">{{page}}</button>{{/each}}
           </nav>
         {{/if}}
-        {{#if ../preview}}<p class="ajm-preview">{{../preview}}</p>
-        {{else if page}}<p class="ajm-empty">{{ajmT "media"}}</p>{{/if}}
+        {{#with ../content}}
+          {{#if text}}<article class="ajm-handout">{{{html}}}</article>{{/if}}
+          {{#if image}}<figure class="ajm-handout ajm-figure">
+            <img src="{{src}}" alt="{{@root.reading.page}}" loading="lazy">
+            {{#if caption}}<figcaption>{{caption}}</figcaption>{{/if}}
+          </figure>{{/if}}
+          {{#if video}}<div class="ajm-handout">
+            <video src="{{src}}" controls preload="metadata" playsinline {{#if loop}}loop{{/if}}
+              data-ajm-timestamp="{{timestamp}}" data-ajm-volume="{{volume}}"></video>
+          </div>{{/if}}
+          {{#if embed}}<div class="ajm-handout">
+            <iframe src="{{src}}" title="{{@root.reading.page}}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation" allowfullscreen></iframe>
+          </div>{{/if}}
+        {{else}}{{#if ../reading}}<p class="ajm-empty">{{ajmT "media"}}</p>{{/if}}{{/with}}
       {{else}}<p class="ajm-empty">{{ajmT "select"}}</p>{{/with}}
     </section>
   </div>

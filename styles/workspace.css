@@ -41,7 +41,17 @@
 .ajm-reader-title > div { flex: 1 1 130px; }
 .ajm-reader-title h2 { font: 700 22px Georgia,serif; }
 .ajm button.ajm-primary { background: var(--ajm-accent); color: #17271d; font-weight: 700; }
-.ajm-preview { padding: 12px; border-radius: 7px; border: 1px solid var(--ajm-line); background: #202e28; line-height: 1.65; }
+.ajm-handout { margin: 0; padding: clamp(10px,2cqw,22px); border-radius: 7px; border: 1px solid var(--ajm-line); background: #1e2c26; line-height: 1.65; overflow-wrap: anywhere; }
+.ajm-handout :is(h1,h2,h3,h4,h5,h6) { margin-block: 0.7em 0.3em; }
+.ajm-handout p + p { margin-top: 0.7em; }
+.ajm-handout a { color: var(--ajm-accent); text-decoration: underline; }
+.ajm-handout img { max-width: 100%; height: auto; object-fit: contain; }
+.ajm-figure { display: grid; place-items: center; gap: 8px; }
+.ajm-figure img { display: block; max-height: 75vh; border: 0; }
+.ajm-figure figcaption { color: var(--ajm-muted); text-align: center; }
+.ajm-handout video, .ajm-handout iframe { display: block; width: 100%; max-height: 75vh; background: #111a16; border: 0; }
+.ajm-handout iframe { aspect-ratio: 16 / 9; }
+.ajm-handout pre { overflow: auto; }
 @container (max-width: 570px) {
   .ajm-header { grid-template-columns: auto 1fr; }
   .ajm-header input { grid-column: 1 / -1; }

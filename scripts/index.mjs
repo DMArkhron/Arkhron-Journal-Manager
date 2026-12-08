@@ -1,3 +1,4 @@
+import { readableFragment } from "./reader.mjs";
 export const OBSERVER = "OBSERVER";
 const keyOf = (entryId, pageId) => `${entryId}:${pageId ?? ""}`;
 export const normalize = value => String(value ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
@@ -15,11 +16,9 @@ export function resolveTarget(entries, target, user) {
 }
 
 export function plainText(html, isGM, dom = document) {
-  const template = dom.createElement("template");
-  template.innerHTML = String(html ?? "");
+  const template = readableFragment(html, isGM, dom);
   const fragment = template.content;
-  const hidden = isGM ? "" : ",.secret,.gm-only,[data-visibility='gm']";
-  fragment.querySelectorAll("script,style,template,iframe,[hidden]" + hidden).forEach(element => element.remove());
+  fragment.querySelectorAll("iframe").forEach(element => element.remove());
   fragment.querySelectorAll("p,br,li,h1,h2,h3,h4,h5,h6,div,td").forEach(element => element.append(" "));
   return fragment.textContent.replace(/@[\w]+\[[^\]]+\](?:\{[^}]*\})?/g, " ").replace(/\s+/g, " ").trim();
 }
@@ -30,7 +29,7 @@ export function buildIndex(entries, user, toText = plainText) {
     if (!canRead(entry, user)) continue;
     const folder = entry.folder?.name ?? "";
     rows.push({ entryId: entry.id, pageId: "", key: keyOf(entry.id), entry: entry.name, page: "", folder, text: "" });
-    for (const page of entry.pages) {
+    for (const page of [...entry.pages].sort((a,b) => (a.sort ?? 0) - (b.sort ?? 0))) {
       if (!canRead(page, user)) continue;
       const text = page.type === "text" && typeof page.text?.content === "string" ? toText(page.text.content, user.isGM) : "";
       rows.push({
