@@ -39,7 +39,7 @@ export function buildIndex(entries, user, toText = plainText) {
       const text = page.type === "text" && typeof page.text?.content === "string" ? toText(page.text.content, user.isGM) : "";
       rows.push({
         entryId: entry.id, pageId: page.id, key: keyOf(entry.id, page.id),
-        entry: entryReadable ? entry.name : "", page: page.name, folder:entryReadable ? folder : "", folderId:entryReadable ? folderId : "", text,
+        entry: entryReadable ? entry.name : "", sourceTitle:entry.name, page: page.name, folder:entryReadable ? folder : "", folderId:entryReadable ? folderId : "", text,
         standalone:!entryReadable,
         type: PAGE_TYPES.includes(page.type) ? page.type : "other",
         layout: page.getFlag?.("arkhron-journal-manager","layout")
@@ -84,4 +84,27 @@ export function normalizeWorkspace(value = {}) {
   const tabs = ids(value?.tabs).slice(0, 12);
   return { tabs, active: tabs.includes(value?.active) ? value.active : (tabs.at(-1) ?? ""),
     favorites: ids(value?.favorites), recent: ids(value?.recent).slice(0, 18) };
+}
+
+export function groupLibrary(rows, { unfiled, shared, activeEntry }) {
+  const folders = new Map();
+  for (const row of rows) {
+    // Individually shared pages identify their source journal without exposing its folder.
+    const key = row.standalone ? "shared" : "folder:" + row.folderId;
+    if (!folders.has(key)) folders.set(key, {
+      title:row.standalone ? shared : row.folder || unfiled,
+      shared:Boolean(row.standalone), open:row.standalone || !row.folderId, journals:new Map()
+    });
+    const group = folders.get(key);
+    if (row.entryId === activeEntry) group.open = true;
+    if (!group.journals.has(row.entryId)) group.journals.set(row.entryId, {
+      title:row.sourceTitle || row.entry, open:row.standalone || row.entryId === activeEntry, pages:[]
+    });
+    const record = group.journals.get(row.entryId);
+    if (row.pageId) record.pages.push(row);
+    else record.entry = row;
+  }
+  return [...folders.values()].map(group => ({
+    ...group, journals:[...group.journals.values()].sort((a,b) => a.title.localeCompare(b.title))
+  })).sort((a,b) => Number(b.shared) - Number(a.shared) || a.title.localeCompare(b.title));
 }

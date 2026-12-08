@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildIndex, plainText, search, resolveTarget, normalizeWorkspace, filterRows } from "../scripts/index.mjs";
+import { buildIndex, groupLibrary, plainText, search, resolveTarget, normalizeWorkspace, filterRows } from "../scripts/index.mjs";
 
 const reader = { isGM: false };
 const gm = { isGM: true };
@@ -77,4 +77,20 @@ test("a page released individually is listed without its hidden journal or sibli
   assert.equal(index[0].standalone, true);
   assert.equal(index[0].entry, "");
   assert.equal(search(index, "vilão").length, 0);
+});
+
+test("library groups readable pages by journal and keeps a shared source under Shared pages", () => {
+  const { entry } = fixture();
+  const cleanPages = new Map();
+  const native = { id:"calendar", name:"Gregorian", pages:cleanPages, folder:{id:"dates",name:"Calendars"}, testUserPermission:access(true) };
+  entry.folder = {id:"private", name:"Private campaign notes"};
+  entry.testUserPermission = access(false);
+  const rows = buildIndex([entry, native], reader, text => text);
+  const groups = groupLibrary(rows, {unfiled:"Unfiled",shared:"Shared pages",activeEntry:entry.id});
+  assert.deepEqual(groups.map(group => group.title), ["Shared pages","Calendars"]);
+  assert.equal(groups[0].journals[0].title,"Aventura");
+  assert.deepEqual(groups[0].journals[0].pages.map(row => row.page), ["Cartão"]);
+  assert.equal(groups[0].journals[0].entry, undefined);
+  assert.equal(groups[1].journals[0].entry.nameIndex.trim(), "gregorian");
+  assert.doesNotMatch(JSON.stringify(groups), /Private campaign notes|Segredo/);
 });

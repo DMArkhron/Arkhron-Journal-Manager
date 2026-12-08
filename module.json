@@ -2,7 +2,7 @@
   "id": "arkhron-journal-manager",
   "title": "Arkhron - Journal Manager",
   "description": "Search and revisit native journals with tabs, bookmarks and recent pages.",
-  "version": "0.4.10",
+  "version": "0.4.11",
   "authors": [{ "name": "DM Arkhron" }],
   "compatibility": { "minimum": "14", "verified": "14", "maximum": "14" },
   "relationships": {
@@ -17,7 +17,7 @@
   "styles": ["styles/workspace.css"],
   "url": "https://github.com/DMArkhron/Arkhron-Journal-Manager",
   "manifest": "https://raw.githubusercontent.com/DMArkhron/Arkhron-Journal-Manager/main/module.json",
-  "download": "https://raw.githubusercontent.com/DMArkhron/Arkhron-Journal-Manager/main/dist/arkhron-journal-manager-v0.4.10.zip",
+  "download": "https://raw.githubusercontent.com/DMArkhron/Arkhron-Journal-Manager/main/dist/arkhron-journal-manager-v0.4.11.zip",
   "readme": "https://github.com/DMArkhron/Arkhron-Journal-Manager#readme",
   "bugs": "https://github.com/DMArkhron/Arkhron-Journal-Manager/issues"
 }

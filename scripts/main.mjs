@@ -1,4 +1,4 @@
-import { buildIndex, canRead, sharedSource, search, normalizeWorkspace, resolveTarget, PAGE_TYPES, LAYOUT_TYPES, filterRows, keyOf } from "./index.mjs";
+import { buildIndex, canRead, sharedSource, groupLibrary, search, normalizeWorkspace, resolveTarget, PAGE_TYPES, LAYOUT_TYPES, filterRows, keyOf } from "./index.mjs";
 import { LANGUAGES, translate } from "./i18n.mjs";
 import { formatText, mediaUrl, pageContent, pageImage } from "./reader.mjs";
 import { journalSheet } from "./sheet.mjs";
@@ -73,10 +73,8 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
       const priority = new Map(saved.map((key, i) => [key, i]));
       const rank = row => priority.get(row.key) ?? priority.get(keyOf(row.entryId)) ?? Infinity;
       browse.sort((a,b) => rank(a) - rank(b));
-    } else {
-      browse = browse.filter(row => this.type || !row.pageId || row.standalone)
-        .sort((a,b) => a.folder.localeCompare(b.folder) || a.entry.localeCompare(b.entry));
     }
+    const tree = this.panel === "library" && !this.query.trim();
     const rows = this.query.trim() ? search(filterRows(visible, criteria), this.query) : browse;
     const entryPages = current ? visible.filter(row => row.entryId === current.entryId && row.pageId) : [];
     const reading = current?.pageId ? current : entryPages[0];
@@ -87,11 +85,17 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     const profilePage = profile && handoutPage(profile, t, urls);
     const profileEmpty = profile && !(profile.subtitle || profile.description || profile.notes ||
       (game.user.isGM && profile.secret) || mediaUrl(profile.image, urls.base, urls.route));
+    const results = rows.map(row => {
+      const page = row.pageId && (!tree || row.standalone || row.entryId === current?.entryId) &&
+        resolveTarget(game.journal, row, game.user)?.page;
+      return { ...withIcon(row), thumbnail:page && pageImage(page, urls), active:row.key === reading?.key };
+    });
     return {
-      query: this.query, listTitle: t(this.query.trim() ? "results" : this.panel), rows:rows.map(row => {
-        const page = row.pageId && resolveTarget(game.journal, row, game.user)?.page;
-        return { ...withIcon(row), thumbnail:page && pageImage(page, urls) };
+      query: this.query, listTitle: t(this.query.trim() ? "results" : this.panel),
+      rows:results, tree, groups:tree && groupLibrary(results, {
+        unfiled:t("unfiled"), shared:t("sharedPages"), activeEntry:current?.entryId
       }),
+      canOpenEntry:canRead(target?.entry, game.user), recordTitle:current?.sourceTitle || current?.entry,
       focusMode:this.focusMode, canCreate:Boolean(game.user.isGM), canShow:Boolean(game.user.isGM && target?.page),
       canAdd:mayEdit(target?.entry), canEdit:mayEdit(target?.page ?? target?.entry), canDeletePage:mayEdit(target?.page),
       readingKind:reading && t(reading.layout || reading.type),

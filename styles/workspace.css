@@ -239,3 +239,11 @@
 .ajm-shared-pages ul { margin:0; padding:0; list-style:none; }
 .ajm-shared-pages button { display:flex; align-items:center; justify-content:flex-start; gap:8px; width:100%; text-align:start; margin-bottom:4px; }
 .ajm-shared-pages img { width:24px; height:30px; border:0; border-radius:3px; object-fit:cover; }
+
+.ajm-library-tree summary { cursor:pointer; overflow-wrap:anywhere; padding:5px 0; color:inherit; }
+.ajm-library-tree summary i { margin-inline-end:4px; color:var(--ajm-muted); }
+.ajm-library-tree .ajm-folder-group > ul,
+.ajm-library-tree .ajm-record-group > ul { border-inline-start:1px solid var(--ajm-line); padding-inline-start:8px; margin:0 0 5px 3px; }
+.ajm-folder-group > summary { font-weight:700; }
+.ajm-library-tree .ajm-result[aria-current="page"] { border-color:#999; background:#464646; }
+.ajm-page-list strong.ajm-journal-heading { padding:5px 8px; }

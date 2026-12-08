@@ -29,18 +29,32 @@
         </label>
       </div>
       <h2>{{listTitle}}</h2>
-      <ul>
-        {{#each rows}}<li>
-          <button type="button" class="ajm-result" data-action-key="open" data-key="{{key}}" data-ajm-context {{#unless pageId}}data-ajm-entry-drop{{/unless}}>
-            {{#if thumbnail}}<img class="ajm-result-thumbnail" src="{{thumbnail}}" alt="" loading="lazy">{{else}}<i class="fa-solid {{icon}} ajm-result-icon" aria-hidden="true"></i>{{/if}}
-            <span class="ajm-result-text"><strong>{{#if page}}{{page}}{{else}}{{entry}}{{/if}}</strong>
-              {{#if page}}<small>{{entry}}{{#if folder}} · {{folder}}{{/if}}</small>
-              {{else if folder}}<small>{{folder}}</small>{{/if}}
-              {{#if snippet}}<small>{{snippet}}</small>{{/if}}
-            </span>
-          </button>
-        </li>{{else}}<li class="ajm-empty">{{ajmT "empty"}}</li>{{/each}}
-      </ul>
+      {{#*inline "ajmResult"}}
+        <button type="button" class="ajm-result" data-action-key="open" data-key="{{key}}" data-ajm-context {{#unless pageId}}data-ajm-entry-drop{{/unless}} {{#if active}}aria-current="page"{{/if}}>
+          {{#if thumbnail}}<img class="ajm-result-thumbnail" src="{{thumbnail}}" alt="" loading="lazy">{{else}}<i class="fa-solid {{icon}} ajm-result-icon" aria-hidden="true"></i>{{/if}}
+          <span class="ajm-result-text"><strong>{{#if page}}{{page}}{{else}}{{entry}}{{/if}}</strong>
+            {{#unless grouped}}
+              {{#if page}}<small>{{sourceTitle}}{{#if folder}} · {{folder}}{{/if}}</small>{{else if folder}}<small>{{folder}}</small>{{/if}}
+            {{/unless}}
+            {{#if snippet}}<small>{{snippet}}</small>{{/if}}
+          </span>
+        </button>
+      {{/inline}}
+      {{#if tree}}
+        <ul class="ajm-library-tree">
+          {{#each groups}}<li><details class="ajm-folder-group" {{#if open}}open{{/if}}>
+            <summary><i class="fa-solid {{#if shared}}fa-share-nodes{{else}}fa-folder{{/if}}" aria-hidden="true"></i> {{title}}</summary>
+            <ul>{{#each journals}}<li>
+              {{#if pages}}<details class="ajm-record-group" {{#if open}}open{{/if}}>
+                <summary {{#if entry}}data-ajm-context data-ajm-entry-drop data-key="{{entry.key}}"{{/if}}><i class="fa-solid fa-book" aria-hidden="true"></i> {{title}}</summary>
+                <ul>{{#each pages}}<li>{{> ajmResult grouped=true}}</li>{{/each}}</ul>
+              </details>{{else}}{{> ajmResult entry grouped=true}}{{/if}}
+            </li>{{/each}}</ul>
+          </details></li>{{else}}<li class="ajm-empty">{{ajmT "empty"}}</li>{{/each}}
+        </ul>
+      {{else}}
+        <ul>{{#each rows}}<li>{{> ajmResult}}</li>{{else}}<li class="ajm-empty">{{ajmT "empty"}}</li>{{/each}}</ul>
+      {{/if}}
     </aside>
     <section class="ajm-reader" data-reading-key="{{reading.key}}">
       {{#with current}}
@@ -107,7 +121,7 @@
       </div>{{/with}}
     </section>
     {{#if current}}<aside class="ajm-page-list" aria-label="{{ajmT "pages"}}">
-      <header><button type="button" class="ajm-journal-heading" data-ajm-context data-action-key="open" data-key="{{entryKey}}">{{current.entry}}</button>{{#if canAdd}}<button type="button" data-action-key="add" data-key="{{current.key}}" title="{{ajmT "addPage"}}" aria-label="{{ajmT "addPage"}}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>{{/if}}</header>
+      <header>{{#if canOpenEntry}}<button type="button" class="ajm-journal-heading" data-ajm-context data-action-key="open" data-key="{{entryKey}}">{{recordTitle}}</button>{{else}}<strong class="ajm-journal-heading">{{recordTitle}}</strong>{{/if}}{{#if canAdd}}<button type="button" data-action-key="add" data-key="{{current.key}}" title="{{ajmT "addPage"}}" aria-label="{{ajmT "addPage"}}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>{{/if}}</header>
       <ol>{{#each pages}}<li><button type="button" data-action-key="page" data-key="{{key}}" data-ajm-context {{#if draggable}}draggable="true"{{/if}} {{#if active}}aria-current="page"{{/if}}><i class="fa-solid {{icon}}" aria-hidden="true"></i><span>{{page}}</span></button>
         <button type="button" class="ajm-row-menu" data-ajm-menu data-key="{{key}}" title="{{ajmT "pageActions"}}" aria-label="{{ajmT "pageActions"}}"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></button>
       </li>{{/each}}</ol>
