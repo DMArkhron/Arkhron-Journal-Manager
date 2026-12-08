@@ -1,10 +1,10 @@
-# Arkhron Journal Manager
+# Arkhron - Journal Manager
 
 A journal workspace for Foundry VTT V14, designed for any game system and launched from the Arkhron Hub.
 
 ## Installation
 
-Paste the [manifest URL](https://raw.githubusercontent.com/DMArkhron/Arkhron-Journal-Manager/main/module.json) into **Add-on Modules → Install Module**. Enable **Arkhron Hub** (0.8.5 or later) and **Arkhron Journal Manager** in your world. Use the book icon in the Hub to open the workspace.
+Paste the [manifest URL](https://raw.githubusercontent.com/DMArkhron/Arkhron-Journal-Manager/main/module.json) into **Add-on Modules → Install Module**. Enable **Arkhron Hub** (0.8.5 or later) and **Arkhron - Journal Manager** in your world. Use the book icon in the Hub to open the workspace.
 
 - Search world journal and page names, folder names and plain text from native text pages. A search shows up to 80 results.
 - Filter the library, bookmarks, recent pages and search by folder and page type (text, image, video, PDF or other).

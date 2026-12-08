@@ -345,7 +345,7 @@ Hooks.once("init", () => {
     type: Boolean, default: true, requiresReload: true
   });
   foundry.applications.apps.DocumentSheetConfig.registerSheet(foundry.documents.JournalEntry, ID, ArkhronSheet, {
-    label: "Arkhron Journal Manager", makeDefault: game.settings.get(ID, "defaultReader")
+    label: "Arkhron - Journal Manager", makeDefault: game.settings.get(ID, "defaultReader")
   });
   Handlebars.registerHelper("ajmT", t);
 });
