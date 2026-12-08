@@ -23,4 +23,4 @@ Run `node --test tests/*.test.mjs` for the permission, search and workspace test
 
 ### Individually shared pages
 
-If a player can observe a page but cannot open its parent journal, the active GM synchronizes a separate, single-page entry in the native Journals sidebar. It uses the page name and grants access only to the affected players. Edit and configure permissions on the source page. The mirrored entry follows source updates and revocations, and excludes hidden blocks and GM notes. In **Show to players**, pages with an image always open the Foundry image viewer and the persistent-access option grants access to the selected page.
+When a player can observe a page but cannot open its parent journal, **Shared pages** in the native Journals sidebar lists a shortcut to the original page. The shortcut uses live page ownership and disappears when access is revoked. Previous versions' generated copies are hidden and their access is reset by the active GM. The original journals and pages are preserved. In **Show to players**, images always use the Foundry viewer and the persistent-access option grants access to the selected page.

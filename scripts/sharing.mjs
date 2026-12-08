@@ -1,28 +1,4 @@
-import { canRead, sharedSource } from "./index.mjs";
-import { readableFragment } from "./reader.mjs";
-
-const ID = "arkhron-journal-manager";
-
-export function sharedRecipients(entry, page, users) {
-  return [...users].filter(user => !user.isGM && !canRead(entry, user) && canRead(page, user));
-}
-
-export function sharedPageData(page, dom) {
-  const source = page.toObject();
-  const data = { name:source.name, type:source.type };
-  for (const field of ["src", "title", "image", "video"]) {
-    if (source[field] !== undefined) data[field] = source[field];
-  }
-  if (source.type === "text") {
-    data.text = {
-      format:1,
-      content:readableFragment(source.text?.content, false, dom).innerHTML
-    };
-  }
-  const layout = source.flags?.[ID]?.layout;
-  if (layout) data.flags = { [ID]:{ layout } };
-  return data;
-}
+import { canRead, normalize, resolveTarget, sharedSource } from "./index.mjs";
 
 export async function applyOwnership(document, desired) {
   const current = document.ownership ?? {};
@@ -32,72 +8,80 @@ export async function applyOwnership(document, desired) {
   await document.update({ ownership:desired }, { diff:false, recursive:false });
 }
 
-export async function reconcileSharedJournal({ journals, users, create, observer, entryId, dom }) {
-  const original = journals.get(entryId);
-  if (sharedSource(original)) return;
-  const copies = [...journals].filter(entry => sharedSource(entry)?.entryId === entryId);
-  const byPage = new Map();
-  for (const copy of copies) {
-    const { pageId } = sharedSource(copy);
-    if (!byPage.has(pageId)) byPage.set(pageId, copy);
-    else await applyOwnership(copy, { default:0 });
-  }
-
-  for (const [pageId, copy] of byPage) {
-    if (!original?.pages.get(pageId)) await applyOwnership(copy, { default:0 });
-  }
-
-  const getOwnership = page => Object.fromEntries([["default", 0],
-    ...sharedRecipients(original, page, users).map(user => [user.id, observer])]);
-
-  for (const page of original?.pages ?? []) {
-    const copy = byPage.get(page.id);
-    const ownership = getOwnership(page);
-    if (Object.keys(ownership).length === 1) {
-      if (copy) await applyOwnership(copy, ownership);
-      continue;
-    }
-
-    const data = sharedPageData(page, dom);
-    if (!copy) {
-      const created = await create({
-        name:page.name, ownership:{ default:0 }, pages:[data],
-        flags:{ [ID]:{ sharedSource:{ entryId, pageId:page.id } } }
-      });
-      if (!created) throw new Error("Could not create shared journal.");
-      if (!created.pages.size) {
-        const [published] = await created.createEmbeddedDocuments("JournalEntryPage", [data]);
-        if (!published) throw new Error("Could not create shared journal page.");
-      }
-      await applyOwnership(created, getOwnership(page));
-      continue;
-    }
-
-    // Remove access first so a revoked reader never receives a later edit.
-    const retained = Object.fromEntries(Object.entries(ownership).filter(([key, value]) =>
-      key === "default" || copy.ownership[key] === value));
-    await applyOwnership(copy, retained);
-    const embedded = [...copy.pages];
-    if (embedded.length > 1) {
-      await applyOwnership(copy, { default:0 });
-      continue;
-    }
-    if (embedded.length) {
-      const published = embedded[0];
-      const persisted = published.toObject();
-      const changes = Object.fromEntries(Object.entries(data).filter(([key, value]) =>
-        key === "flags" ? value[ID]?.layout !== persisted.flags?.[ID]?.layout : key === "text" ?
-          value.content !== persisted.text?.content || value.format !== persisted.text?.format :
-          JSON.stringify(value) !== JSON.stringify(persisted[key])));
-      if (!layoutOf(data) && layoutOf(persisted)) changes[`flags.${ID}.-=layout`] = null;
-      if (Object.keys(changes).length) await published.update(changes);
-    } else {
-      const [published] = await copy.createEmbeddedDocuments("JournalEntryPage", [data]);
-      if (!published) throw new Error("Could not restore shared journal page.");
-    }
-    if (copy.name !== page.name) await copy.update({ name:page.name });
-    await applyOwnership(copy, getOwnership(page));
-  }
+export async function retireSharedCopies(journals) {
+  const copies = [...journals].filter(sharedSource);
+  return Promise.allSettled(copies.map(entry => applyOwnership(entry, { default:0 })));
 }
 
-const layoutOf = data => data.flags?.[ID]?.layout;
+export function individualPages(journals, user) {
+  const pages = [];
+  for (const entry of journals) {
+    if (sharedSource(entry) || canRead(entry, user)) continue;
+    for (const page of entry.pages) {
+      if (canRead(page, user)) pages.push({ entry, page });
+    }
+  }
+  return pages.sort((a, b) => a.page.name.localeCompare(b.page.name));
+}
+
+export function renderPageShortcuts(root, { journals, user, title, image, open }) {
+  const list = root.matches(".directory-list") ? root : root.querySelector(".directory-list");
+  if (!list) return;
+  list.querySelector(".ajm-shared-pages")?.remove();
+  for (const row of list.querySelectorAll("[data-entry-id]")) {
+    if (sharedSource(journals.get(row.dataset.entryId))) row.classList.add("ajm-retired-copy");
+  }
+
+  const search = root.querySelector("input[type=search], input[name=search]");
+  const previous = search && searchHandlers.get(search);
+  if (previous) {
+    search.removeEventListener("input", previous);
+    searchHandlers.delete(search);
+  }
+
+  const pages = individualPages(journals, user);
+  if (!pages.length) return;
+
+  const doc = list.ownerDocument;
+  const section = doc.createElement(["UL", "OL"].includes(list.tagName) ? "li" : "section");
+  section.className = "ajm-shared-pages";
+  const heading = doc.createElement("h3");
+  heading.textContent = title;
+  section.append(heading);
+  const shortcuts = doc.createElement("ul");
+  section.append(shortcuts);
+  for (const { entry, page } of pages) {
+    const row = doc.createElement("li");
+    const button = doc.createElement("button");
+    button.type = "button";
+    const src = image(page);
+    if (src) {
+      const thumb = doc.createElement("img");
+      thumb.src = src;
+      thumb.alt = "";
+      thumb.loading = "lazy";
+      button.append(thumb);
+    }
+    button.append(doc.createTextNode(page.name));
+    button.addEventListener("click", () => {
+      const target = resolveTarget(journals, { entryId:entry.id, pageId:page.id }, user);
+      if (target) open(target.entry, target.page.id);
+    });
+    row.append(button);
+    shortcuts.append(row);
+  }
+  list.prepend(section);
+
+  if (!search) return;
+  const applyFilter = () => {
+    const query = normalize(search.value).trim();
+    for (const row of shortcuts.children) row.hidden = !normalize(row.textContent).includes(query);
+    section.hidden = [...shortcuts.children].every(row => row.hidden);
+  };
+  // The directory may re-render its list while retaining the search field.
+  searchHandlers.set(search, applyFilter);
+  search.addEventListener("input", applyFilter);
+  applyFilter();
+}
+
+const searchHandlers = new WeakMap();

@@ -12,7 +12,7 @@ export function canRead(document, user) {
 
 export function resolveTarget(entries, target, user) {
   const entry = entries.get(target?.entryId);
-  if (!entry || (!target.pageId && !canRead(entry, user))) return null;
+  if (!entry || sharedSource(entry) || (!target.pageId && !canRead(entry, user))) return null;
   const page = target.pageId ? entry.pages.get(target.pageId) : null;
   if (target.pageId && !canRead(page, user)) return null;
   return { entry, page };
@@ -28,20 +28,14 @@ export function plainText(html, isGM, dom = document) {
 
 export function buildIndex(entries, user, toText = plainText) {
   const rows = [];
-  const journals = [...entries];
-  const published = new Set(journals.flatMap(entry => {
-    const source = sharedSource(entry);
-    return source && canRead(entry, user) ? [keyOf(source.entryId, source.pageId)] : [];
-  }));
-  for (const entry of journals) {
-    const isShared = Boolean(sharedSource(entry));
-    if (isShared && user.isGM) continue;
+  for (const entry of entries) {
+    if (sharedSource(entry)) continue;
     const entryReadable = canRead(entry, user);
     const folder = entry.folder?.name ?? "";
     const folderId = entry.folder?.id ?? "";
-    if (entryReadable) rows.push({ entryId: entry.id, pageId: "", key: keyOf(entry.id), entry: entry.name, page: "", folder, folderId, text: "", shared:isShared });
+    if (entryReadable) rows.push({ entryId: entry.id, pageId: "", key: keyOf(entry.id), entry: entry.name, page: "", folder, folderId, text: "" });
     for (const page of [...entry.pages].sort((a,b) => (a.sort ?? 0) - (b.sort ?? 0))) {
-      if (!canRead(page, user) || (!user.isGM && published.has(keyOf(entry.id, page.id)))) continue;
+      if (!canRead(page, user)) continue;
       const text = page.type === "text" && typeof page.text?.content === "string" ? toText(page.text.content, user.isGM) : "";
       rows.push({
         entryId: entry.id, pageId: page.id, key: keyOf(entry.id, page.id),

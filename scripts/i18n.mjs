@@ -1,5 +1,6 @@
 export const LANGUAGES = { en:"English", "pt-BR":"Português (Brasil)", es:"Español", ru:"Русский", de:"Deutsch", fr:"Français", it:"Italiano" };
 const lines = {
+  sharedPages:["Shared pages","Páginas compartilhadas","Páginas compartidas","Общие страницы","Geteilte Seiten","Pages partagées","Pagine condivise"],
   grantPage:["Keep this page available to selected players","Manter esta página disponível para os jogadores selecionados","Mantener esta página disponible para los jugadores elegidos","Сохранить доступ к этой странице выбранным игрокам","Diese Seite für ausgewählte Spieler freigeben","Laisser cette page accessible aux joueurs sélectionnés","Mantieni questa pagina disponibile ai giocatori selezionati"],
   noPageAccess:["The selected players cannot read this page.","Os jogadores selecionados não têm acesso a esta página.","Los jugadores elegidos no tienen acceso a esta página.","Выбранные игроки не имеют доступа к этой странице.","Die ausgewählten Spieler können diese Seite nicht lesen.","Les joueurs sélectionnés ne peuvent pas lire cette page.","I giocatori selezionati non possono leggere questa pagina."],
   nativeEdit:["Edit in Foundry","Editar no Foundry","Editar en Foundry","Редактировать в Foundry","In Foundry bearbeiten","Modifier dans Foundry","Modifica in Foundry"],

@@ -93,6 +93,12 @@ export function formatText(html, { isGM, base, route, dom = document }) {
   return output.innerHTML;
 }
 
+export function pageImage(page, { base, route, dom = document }) {
+  const content = page.type === "text" ? readableFragment(page.text?.content, false, dom).content : null;
+  const image = content?.querySelector(".ajm-profile-art img") ?? content?.querySelector("img[src]");
+  return mediaUrl(page.type === "image" ? page.src : image?.getAttribute("src"), base, route);
+}
+
 export function pageContent(page, options) {
   if (!page) return null;
   if (page.type === "text") return { text: true, html: formatText(page.text?.content, options) };

@@ -230,3 +230,12 @@
 .ajm-context-menu button { display:flex; align-items:center; gap:9px; width:100%; text-align:start; }
 
 .ajm-result-thumbnail { width:24px; height:30px; object-fit:cover; border-radius:3px; }
+
+.directory-list .ajm-retired-copy,
+.ajm-shared-pages [hidden],
+.ajm-shared-pages[hidden] { display:none !important; }
+.ajm-shared-pages { list-style:none; padding:6px 8px; }
+.ajm-shared-pages h3 { margin:0 0 4px; font-size:var(--font-size-14, 14px); }
+.ajm-shared-pages ul { margin:0; padding:0; list-style:none; }
+.ajm-shared-pages button { display:flex; align-items:center; justify-content:flex-start; gap:8px; width:100%; text-align:start; margin-bottom:4px; }
+.ajm-shared-pages img { width:24px; height:30px; border:0; border-radius:3px; object-fit:cover; }
