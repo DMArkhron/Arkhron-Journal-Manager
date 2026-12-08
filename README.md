@@ -2,18 +2,16 @@
 
 A journal workspace for Foundry VTT V14, designed for any game system and launched from the Arkhron Hub.
 
-## Planned scope for v0.1.0
+## Install v0.1.0
 
-- Search journal and page titles and readable text, with results that open the matching page.
-- Keep multiple journals open in tabs and restore the workspace per user.
-- Bookmark frequently used pages and revisit recently opened entries.
-- Use native Foundry journal documents and the native editor.
-- Support English by default, plus Brazilian Portuguese, Spanish, Russian, German, French, and Italian.
+Paste the [manifest URL](https://raw.githubusercontent.com/DMArkhron/Arkhron-Journal-Manager/main/module.json) into **Add-on Modules → Install Module**. Enable **Arkhron Hub** (0.8.5 or later) and **Arkhron Journal Manager** in your world. Use the book icon in the Hub to open the workspace.
 
-## First acceptance test
+- Search world journal and page names, folder names and plain text from native text pages. A search shows up to 80 results.
+- Use the library, bookmarks and recent views to open workspace tabs. Tabs and history are kept per world and user in the current browser or client.
+- Use **Open in Foundry** for native editing, media and formatted reading. The inline preview is plain text.
+- The workspace respects Foundry document permissions and excludes secret sections from player previews and search. Compendiums are outside the world search.
+- English is the default. Choose Brazilian Portuguese, Spanish, Russian, German, French or Italian in module settings.
 
-Give a player access to a public handout and keep a separate page visible only to the GM. Add the same keyword to both. As the player, search for the keyword and confirm that only the handout appears, including while inspecting result snippets and opening a match.
+## Verify
 
-## Status
-
-Design stage. The module is not yet available to install.
+Run `node --test tests/*.test.mjs` for the permission, search and workspace tests. For a Foundry acceptance test, give a player access to a handout and restrict a second page of the same journal to the GM. Add the same keyword to both pages. As the player, check that the search shows only the handout and that a previously bookmarked page no longer opens when its permission is revoked.

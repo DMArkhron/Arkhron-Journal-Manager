@@ -1,0 +1,50 @@
+<div class="ajm">
+  <header class="ajm-header">
+    <i class="fa-solid fa-book-open" aria-hidden="true"></i><h1>{{ajmT "title"}}</h1>
+    <input type="search" maxlength="120" placeholder="{{ajmT "search"}}" aria-label="{{ajmT "search"}}" value="{{query}}" autocomplete="off">
+  </header>
+  <nav class="ajm-tabs" aria-label="{{ajmT "tabs"}}">
+    {{#each tabs}}
+      <span class="ajm-tab {{#if active}}active{{/if}}">
+        <button type="button" aria-pressed="{{active}}" data-action-key="open" data-key="{{key}}" title="{{entry}}">{{#if page}}{{page}}{{else}}{{entry}}{{/if}}</button>
+        <button type="button" data-action-key="close" data-key="{{key}}" aria-label="{{ajmT "close"}}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </span>
+    {{/each}}
+  </nav>
+  <div class="ajm-columns">
+    <aside class="ajm-catalog">
+      <nav class="ajm-panels" aria-label="{{ajmT "library"}}">
+        {{#each panels}}<button type="button" aria-pressed="{{active}}" data-action-key="panel" data-key="{{key}}">{{title}}</button>{{/each}}
+      </nav>
+      <h2>{{listTitle}}</h2>
+      <ul>
+        {{#each rows}}<li>
+          <button type="button" class="ajm-result" data-action-key="open" data-key="{{key}}">
+            <span>{{#if page}}{{page}}{{else}}{{entry}}{{/if}}</span>
+            {{#if page}}<small>{{entry}}{{#if folder}} · {{folder}}{{/if}}</small>
+            {{else if folder}}<small>{{folder}}</small>{{/if}}
+            {{#if snippet}}<small>{{snippet}}</small>{{/if}}
+          </button>
+        </li>{{else}}<li class="ajm-empty">{{ajmT "empty"}}</li>{{/each}}
+      </ul>
+    </aside>
+    <section class="ajm-reader">
+      {{#with current}}
+        <header class="ajm-reader-title">
+          <div>{{#if page}}<small>{{entry}}</small>{{/if}}<h2>{{#if page}}{{page}}{{else}}{{entry}}{{/if}}</h2></div>
+          <button type="button" data-action-key="bookmark" data-key="{{key}}" aria-pressed="{{../bookmarked}}" title="{{#if ../bookmarked}}{{ajmT "unpin"}}{{else}}{{ajmT "pin"}}{{/if}}" aria-label="{{#if ../bookmarked}}{{ajmT "unpin"}}{{else}}{{ajmT "pin"}}{{/if}}">
+            <i class="{{#if ../bookmarked}}fa-solid{{else}}fa-regular{{/if}} fa-star" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="ajm-primary" data-action-key="native" data-key="{{key}}">{{ajmT "native"}}</button>
+        </header>
+        {{#if ../pages}}
+          <nav class="ajm-pages" aria-label="{{ajmT "pages"}}">
+            {{#each ../pages}}<button type="button" data-action-key="page" data-key="{{key}}">{{page}}</button>{{/each}}
+          </nav>
+        {{/if}}
+        {{#if ../preview}}<p class="ajm-preview">{{../preview}}</p>
+        {{else if page}}<p class="ajm-empty">{{ajmT "media"}}</p>{{/if}}
+      {{else}}<p class="ajm-empty">{{ajmT "select"}}</p>{{/with}}
+    </section>
+  </div>
+</div>

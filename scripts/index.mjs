@@ -1,0 +1,72 @@
+export const OBSERVER = "OBSERVER";
+const keyOf = (entryId, pageId) => `${entryId}:${pageId ?? ""}`;
+export const normalize = value => String(value ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+
+export function canRead(document, user) {
+  return Boolean(document && user && (user.isGM || document.testUserPermission?.(user, OBSERVER)));
+}
+
+export function resolveTarget(entries, target, user) {
+  const entry = entries.get(target?.entryId);
+  if (!canRead(entry, user)) return null;
+  const page = target.pageId ? entry.pages.get(target.pageId) : null;
+  if (target.pageId && !canRead(page, user)) return null;
+  return { entry, page };
+}
+
+export function plainText(html, isGM, dom = document) {
+  const template = dom.createElement("template");
+  template.innerHTML = String(html ?? "");
+  const fragment = template.content;
+  const hidden = isGM ? "" : ",.secret,.gm-only,[data-visibility='gm']";
+  fragment.querySelectorAll("script,style,template,iframe,[hidden]" + hidden).forEach(element => element.remove());
+  fragment.querySelectorAll("p,br,li,h1,h2,h3,h4,h5,h6,div,td").forEach(element => element.append(" "));
+  return fragment.textContent.replace(/@[\w]+\[[^\]]+\](?:\{[^}]*\})?/g, " ").replace(/\s+/g, " ").trim();
+}
+
+export function buildIndex(entries, user, toText = plainText) {
+  const rows = [];
+  for (const entry of entries) {
+    if (!canRead(entry, user)) continue;
+    const folder = entry.folder?.name ?? "";
+    rows.push({ entryId: entry.id, pageId: "", key: keyOf(entry.id), entry: entry.name, page: "", folder, text: "" });
+    for (const page of entry.pages) {
+      if (!canRead(page, user)) continue;
+      const text = page.type === "text" && typeof page.text?.content === "string" ? toText(page.text.content, user.isGM) : "";
+      rows.push({
+        entryId: entry.id, pageId: page.id, key: keyOf(entry.id, page.id),
+        entry: entry.name, page: page.name, folder, text
+      });
+    }
+  }
+  return rows.map(row => ({
+    ...row, nameIndex: normalize(`${row.entry} ${row.page}`),
+    bodyIndex: normalize(row.text), folderIndex: normalize(row.folder)
+  }));
+}
+
+export function search(rows, input, limit = 80) {
+  const query = normalize(input).trim();
+  if (!query) return [];
+  const words = [...new Set(query.split(/\s+/))];
+  return rows.map(row => {
+    const scope = row.nameIndex + " " + row.folderIndex + " " + row.bodyIndex;
+    if (!words.every(word => scope.includes(word))) return null;
+    const hit = words.map(word => row.bodyIndex.indexOf(word)).filter(i => i >= 0);
+    // Locate the snippet using the original string so accents and surrogate pairs stay legible.
+    const start = hit.length ? Math.max(0, Math.min(...hit) - 35) : 0;
+    const excerpt = row.text.slice(start, start + 126).trim();
+    const snippet = excerpt ? `${start ? "…" : ""}${excerpt}${start + 126 < row.text.length ? "…" : ""}` : "";
+    const score = words.reduce((points, word) => points + (normalize(row.page).includes(word) ? 7 :
+      row.nameIndex.includes(word) ? 4 : row.folderIndex.includes(word) ? 2 : 1), 0) + (row.pageId ? 1 : 0);
+    return { ...row, snippet, score };
+  }).filter(Boolean).sort((a, b) => b.score - a.score || a.entry.localeCompare(b.entry) ||
+    a.page.localeCompare(b.page)).slice(0, limit);
+}
+
+export function normalizeWorkspace(value = {}) {
+  const ids = rows => Array.isArray(rows) ? [...new Set(rows.filter(row => typeof row === "string"))].slice(0, 40) : [];
+  const tabs = ids(value?.tabs).slice(0, 12);
+  return { tabs, active: tabs.includes(value?.active) ? value.active : (tabs.at(-1) ?? ""),
+    favorites: ids(value?.favorites), recent: ids(value?.recent).slice(0, 18) };
+}

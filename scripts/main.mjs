@@ -1,0 +1,168 @@
+import { buildIndex, search, normalizeWorkspace, resolveTarget } from "./index.mjs";
+import { LANGUAGES, translate } from "./i18n.mjs";
+
+const ID = "arkhron-journal-manager";
+const HUB = "arkhron-hub";
+const t = key => translate(key, game.settings.get(ID, "language"));
+const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+const documentHooks = ["createJournalEntry", "updateJournalEntry", "deleteJournalEntry", "createJournalEntryPage",
+  "updateJournalEntryPage", "deleteJournalEntryPage", "updateFolder", "deleteFolder", "updateUser"];
+
+class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
+  static DEFAULT_OPTIONS = {
+    id: ID, classes: ["ajm-window"], window: { resizable: true, icon: "fa-solid fa-book-open" },
+    position: { width: 1040, height: 695 }
+  };
+  static PARTS = { main: { template: `modules/${ID}/templates/workspace.hbs` } };
+  index = null;
+  query = "";
+  panel = "library";
+  state = normalizeWorkspace(game.settings.get(ID, "workspace")?.[this.scope]);
+  searchTimer = null;
+  rebuildTimer = null;
+  saves = Promise.resolve();
+  searchPosition = null;
+  get scope() { return `${game.world.id}:${game.user.id}`; }
+  get title() { return t("title"); }
+
+  invalidate() {
+    this.index = null;
+    if (!this.rendered || this.rebuildTimer) return;
+    this.rebuildTimer = setTimeout(() => {
+      this.rebuildTimer = null;
+      if (this.rendered) this.render();
+    }, 40);
+  }
+
+  row(key) { return this.index?.find(row => row.key === key); }
+  valid(key) { return resolveTarget(game.journal, this.row(key), game.user); }
+
+  _prepareContext() {
+    this.index ??= buildIndex(game.journal, game.user);
+    const visible = this.index.filter(row => resolveTarget(game.journal, row, game.user));
+    const indexed = new Map(visible.map(row => [row.key, row]));
+    const current = indexed.get(this.state.active) ?? this.state.tabs.map(key => indexed.get(key)).find(Boolean);
+    const browse = this.panel === "favorites" ? this.state.favorites.map(key => indexed.get(key)).filter(Boolean) :
+      this.panel === "recent" ? this.state.recent.map(key => indexed.get(key)).filter(Boolean) :
+        visible.filter(row => !row.pageId).sort((a,b) => a.folder.localeCompare(b.folder) || a.entry.localeCompare(b.entry));
+    const rows = this.query.trim() ? search(visible, this.query) : browse;
+    const pages = current ? visible.filter(row => row.entryId === current.entryId && row.pageId) : [];
+    return {
+      query: this.query, listTitle: t(this.query.trim() ? "results" : this.panel), rows,
+      panels: ["library","favorites","recent"].map(key => ({ key, title: t(key), active: key === this.panel && !this.query.trim() })),
+      tabs: this.state.tabs.map(key => indexed.get(key)).filter(Boolean).map(row => ({ ...row, active: row.key === current?.key })),
+      pages, current, bookmarked: current && this.state.favorites.includes(current.key),
+      preview: current?.text.slice(0, 1600)
+    };
+  }
+
+  persist() {
+    const state = structuredClone(this.state);
+    this.saves = this.saves.catch(() => {}).then(() => {
+      const workspaces = game.settings.get(ID, "workspace") ?? {};
+      return game.settings.set(ID, "workspace", { ...workspaces, [this.scope]: state });
+    });
+    this.saves.catch(error => console.warn(ID, error));
+  }
+
+  activate(key, replace = false) {
+    if (!this.valid(key)) return this.invalidate();
+    const tabs = this.state.tabs.filter(id => id !== key);
+    this.state.tabs = this.state.tabs.includes(key) ? this.state.tabs :
+      (replace ? [...tabs.filter(id => id !== this.state.active), key] : [...tabs, key]).slice(-12);
+    this.state.active = key;
+    this.state.recent = [key, ...this.state.recent.filter(id => id !== key)].slice(0, 18);
+    this.persist();
+    this.render();
+  }
+
+  async openNative(key) {
+    const target = this.valid(key);
+    if (!target) { ui.notifications.warn(t("unavailable")); this.invalidate(); return; }
+    const sheet = target.entry.sheet;
+    if (!sheet) return;
+    await sheet.render({ force: true, ...(target.page ? { pageId: target.page.id } : {}) });
+    if (target.page && this.valid(key)) await sheet.goToPage?.(target.page.id);
+  }
+
+  _onRender(context, options) {
+    super._onRender(context, options);
+    const root = this.element.querySelector(".ajm");
+    const input = root.querySelector("input[type=search]");
+    if (this.searchPosition !== null) {
+      input.focus({ preventScroll: true });
+      this.searchPosition = null;
+    }
+    input.addEventListener("input", () => {
+      this.query = input.value;
+      clearTimeout(this.searchTimer);
+      this.searchTimer = setTimeout(() => {
+        this.searchPosition = input === input.ownerDocument.activeElement;
+        if (!this.searchPosition) this.searchPosition = null;
+        if (this.rendered) this.render();
+      }, 140);
+    });
+    root.addEventListener("click", event => {
+      const button = event.target.closest("button[data-action-key]");
+      if (!button) return;
+      const { actionKey, key } = button.dataset;
+      if (actionKey === "open" || actionKey === "page") return this.activate(key, actionKey === "page");
+      if (actionKey === "native") {
+        this.openNative(key).catch(error => { console.error(ID, error); ui.notifications.warn(t("unavailable")); });
+        return;
+      }
+      if (actionKey === "panel") {
+        this.panel = key;
+        this.query = "";
+        return this.render();
+      }
+      if (actionKey === "close") {
+        this.state.tabs = this.state.tabs.filter(id => id !== key);
+        if (this.state.active === key) this.state.active = this.state.tabs.at(-1) ?? "";
+      }
+      if (actionKey === "bookmark" && this.valid(key)) {
+        this.state.favorites = this.state.favorites.includes(key) ? this.state.favorites.filter(id => id !== key) :
+          [key, ...this.state.favorites].slice(0, 40);
+      }
+      this.persist();
+      this.render();
+    });
+  }
+
+  _onClose(options) {
+    clearTimeout(this.searchTimer);
+    clearTimeout(this.rebuildTimer);
+    this.rebuildTimer = null;
+    this.index = null;
+    return super._onClose(options);
+  }
+}
+
+let workspace;
+function openWorkspace() {
+  workspace ??= new JournalWorkspace();
+  return workspace.render({ force: true });
+}
+Hooks.once("init", () => {
+  game.settings.register(ID, "language", {
+    name: "Journal Manager — Language", scope: "client", config: true, choices: LANGUAGES, type: String, default: "en",
+    onChange: () => workspace?.invalidate()
+  });
+  game.settings.register(ID, "workspace", { scope: "client", config: false, type: Object, default: {} });
+  Handlebars.registerHelper("ajmT", t);
+});
+
+Hooks.once("ready", () => {
+  game.modules.get(ID).api = { openWorkspace };
+  Hooks.on("getSceneControlButtons", controls => {
+    if (!game.modules.get(HUB)?.active) return;
+    const maxOrder = rows => Math.max(-1, ...Object.values(rows).map(row => Number(row.order)).filter(Number.isFinite));
+    const group = controls[HUB] ??= { name: HUB, title:"Arkhron — Hub", icon:"fa-solid fa-dragon", order:maxOrder(controls)+1, visible:true, tools:{} };
+    group.tools["arkhron-hub-journals"] = {
+      name:"arkhron-hub-journals", title:t("title"), icon:"fa-solid fa-book-open", order:maxOrder(group.tools)+1,
+      button:true, visible:true, onChange: openWorkspace
+    };
+  });
+  for (const event of documentHooks) Hooks.on(event, () => workspace?.invalidate());
+  ui.controls?.render({ reset: true });
+});
