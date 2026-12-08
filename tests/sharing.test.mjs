@@ -23,12 +23,15 @@ function setup() {
       testUserPermission(user) {
         return (this.ownership?.[user.id] ?? this.ownership?.default ?? inherited(user)) >= 2;
       },
-      async update(changes) {
+      async update(changes, options) {
         log.push([this.id, changes]);
         for (const [key,value] of Object.entries(changes)) {
-          if (key.startsWith("ownership.-=")) delete this.ownership[key.slice(12)];
-          else if (key.startsWith("ownership.")) this.ownership[key.slice(10)] = value;
-          else this[key] = state[key] = value;
+          assert.equal(key.startsWith("ownership."), false, "Foundry rejects dotted writes to the ownership field");
+          if (key === "ownership") {
+            assert.deepEqual(options, { diff:false, recursive:false });
+            assert.ok(Object.values(value).every(Number.isInteger));
+          }
+          this[key] = state[key] = value;
         }
       }
     };
@@ -77,7 +80,7 @@ test("reconciliation mirrors edits, revokes a former reader before writing, and 
   await profile.update({ name:"Professora Lígia" });
   log.length = 0;
   await run();
-  assert.deepEqual(log[0], [published.id, { "ownership.-=bonnie":null }]);
+  assert.deepEqual(log[0], [published.id, { ownership:{ default:0 } }]);
   assert.deepEqual(published.ownership, {default:0, ita:2});
   assert.equal(published.name, "Professora Lígia");
   assert.equal([...published.pages][0].name, "Professora Lígia");

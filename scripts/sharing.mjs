@@ -24,20 +24,12 @@ export function sharedPageData(page, dom) {
   return data;
 }
 
-function ownershipDiff(old, desired) {
-  const update = {};
-  for (const key of Object.keys(old)) {
-    if (!Object.hasOwn(desired, key)) update[`ownership.-=${key}`] = null;
-  }
-  for (const [key, value] of Object.entries(desired)) {
-    if (old[key] !== value) update[`ownership.${key}`] = value;
-  }
-  return update;
-}
-
-async function applyOwnership(entry, desired) {
-  const changes = ownershipDiff(entry.ownership, desired);
-  if (Object.keys(changes).length) await entry.update(changes);
+export async function applyOwnership(document, desired) {
+  const current = document.ownership ?? {};
+  if (Object.keys(current).length === Object.keys(desired).length &&
+    Object.entries(desired).every(([key, level]) => current[key] === level)) return;
+  // Foundry validates ownership as one map. Replace it so removed grants stay removed.
+  await document.update({ ownership:desired }, { diff:false, recursive:false });
 }
 
 export async function reconcileSharedJournal({ journals, users, create, observer, entryId, dom }) {

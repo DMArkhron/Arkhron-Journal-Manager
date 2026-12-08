@@ -2,12 +2,12 @@ import { buildIndex, canRead, sharedSource, search, normalizeWorkspace, resolveT
 import { LANGUAGES, translate } from "./i18n.mjs";
 import { formatText, mediaUrl, pageContent, readableFragment } from "./reader.mjs";
 import { journalSheet } from "./sheet.mjs";
-import { escape, handoutPage, readHandout, createJournalHandout, transferJournalPage, pageObserverUpdates, eligibleRecipients, selectedRecipients } from "./handouts.mjs";
+import { escape, handoutPage, readHandout, createJournalHandout, transferJournalPage, pageObserverOwnership, eligibleRecipients, selectedRecipients } from "./handouts.mjs";
 import { audienceDialog, handoutDialog, movePageDialog, moveFolderDialog } from "./dialogs.mjs";
 
 import { bindJournalMenu, bindPageDrag, folderPath, pageOrderUpdates } from "./organizer.mjs";
 
-import { reconcileSharedJournal } from "./sharing.mjs";
+import { applyOwnership, reconcileSharedJournal } from "./sharing.mjs";
 
 const ID = "arkhron-journal-manager";
 const HUB = "arkhron-hub";
@@ -343,12 +343,12 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     const selected = selectedRecipients(game.users, result.getAll("users"));
     if (!selected.length) return;
     if (result.has("grant")) {
-      const updates = pageObserverUpdates(page, game.users, selected, CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER);
-      if (Object.keys(updates).length) await page.update(updates);
+      const ownership = pageObserverOwnership(page, game.users, selected, CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER);
+      await applyOwnership(page, ownership);
       await queueSharing(page.parent.id);
     }
     const force = result.has("force");
-    if (image && result.has("image")) {
+    if (image) {
       const url = new URL(image);
       const src = url.origin === new URL(document.baseURI).origin ? url.pathname + url.search + url.hash : image;
       const popout = new foundry.applications.apps.ImagePopout({ src, uuid:page.uuid, window:{title:page.name} });

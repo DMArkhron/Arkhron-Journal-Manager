@@ -144,8 +144,9 @@ export async function transferJournalPage(source, page, destination) {
   return created;
 }
 
-export function pageObserverUpdates(page, users, recipients, level) {
+export function pageObserverOwnership(page, users, recipients, level) {
   const selected = new Set(recipients);
-  return Object.fromEntries([...users].filter(user => selected.has(user.id) && !user.isGM && !canRead(page, user))
-    .map(user => [`ownership.${user.id}`, level]));
+  return { ...page.ownership, ...Object.fromEntries([...users]
+    .filter(user => selected.has(user.id) && !user.isGM && !canRead(page, user))
+    .map(user => [user.id, level])) };
 }
