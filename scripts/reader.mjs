@@ -1,5 +1,6 @@
 const ELEMENTS = new Set(("a abbr b blockquote br caption code col colgroup dd del div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img kbd li mark ol p pre s section small source span strong sub sup table tbody td th thead tfoot tr u ul video").split(" "));
 const ATTRIBUTES = new Set(["alt", "title", "colspan", "rowspan", "scope", "lang", "dir", "start"]);
+const PROFILE_CLASSES = new Set(["ajm-profile","ajm-profile-simple","ajm-profile-art","ajm-profile-body","ajm-profile-subtitle","secret"]);
 
 export function readableFragment(html, isGM, dom = document) {
   const template = dom.createElement("template");
@@ -65,6 +66,8 @@ export function formatText(html, { isGM, base, route, dom = document }) {
       return;
     }
     const element = inert.createElement(tag);
+    const classes = [...node.classList].filter(name => PROFILE_CLASSES.has(name));
+    if (classes.length) element.className = classes.join(" ");
     for (const attr of node.attributes) {
       if (ATTRIBUTES.has(attr.name)) element.setAttribute(attr.name, attr.value);
     }

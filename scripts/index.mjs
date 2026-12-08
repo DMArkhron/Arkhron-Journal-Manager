@@ -2,6 +2,7 @@ import { readableFragment } from "./reader.mjs";
 export const OBSERVER = "OBSERVER";
 export const keyOf = (entryId, pageId) => `${entryId}:${pageId ?? ""}`;
 export const PAGE_TYPES = ["text", "image", "video", "pdf", "other"];
+export const LAYOUT_TYPES = ["npc", "place", "handout"];
 export const normalize = value => String(value ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 
 export function canRead(document, user) {
@@ -37,7 +38,8 @@ export function buildIndex(entries, user, toText = plainText) {
       rows.push({
         entryId: entry.id, pageId: page.id, key: keyOf(entry.id, page.id),
         entry: entry.name, page: page.name, folder, folderId, text,
-        type: PAGE_TYPES.includes(page.type) ? page.type : "other"
+        type: PAGE_TYPES.includes(page.type) ? page.type : "other",
+        layout: page.getFlag?.("arkhron-journal-manager","layout")
       });
     }
   }
@@ -49,7 +51,7 @@ export function buildIndex(entries, user, toText = plainText) {
 
 export function filterRows(rows, { type = "", folder = "*" } = {}, savedKeys = null) {
   const inFolder = folder === "*" ? rows : rows.filter(row => row.folderId === folder);
-  const matching = type ? inFolder.filter(row => row.pageId && row.type === type) : inFolder;
+  const matching = type ? inFolder.filter(row => row.pageId && (row.type === type || row.layout === type)) : inFolder;
   if (!savedKeys) return matching;
   const saved = new Set(savedKeys);
   return matching.filter(row => saved.has(row.key) || (type && saved.has(keyOf(row.entryId))));

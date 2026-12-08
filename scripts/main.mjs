@@ -1,14 +1,20 @@
-import { buildIndex, search, normalizeWorkspace, resolveTarget, PAGE_TYPES, filterRows, keyOf } from "./index.mjs";
+import { buildIndex, search, normalizeWorkspace, resolveTarget, PAGE_TYPES, LAYOUT_TYPES, filterRows, keyOf } from "./index.mjs";
 import { LANGUAGES, translate } from "./i18n.mjs";
-import { pageContent } from "./reader.mjs";
+import { mediaUrl, pageContent } from "./reader.mjs";
 import { journalSheet } from "./sheet.mjs";
+import { handoutPage, eligibleRecipients, selectedRecipients } from "./handouts.mjs";
+import { audienceDialog, handoutDialog } from "./dialogs.mjs";
 
 const ID = "arkhron-journal-manager";
 const HUB = "arkhron-hub";
 const t = key => translate(key, game.settings.get(ID, "language"));
-const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 const NativeJournalSheet = foundry.applications.sheets.journal.JournalEntrySheet;
 const nativeSheets = new WeakMap();
+const ICONS = { text:"fa-file-lines", image:"fa-image", video:"fa-film", pdf:"fa-file-pdf", npc:"fa-user", place:"fa-location-dot", handout:"fa-scroll", other:"fa-file", entry:"fa-book" };
+const urlOptions = () => ({ base:document.baseURI, route:path=>foundry.utils.getRoute(path) });
+const mayEdit = entry => Boolean(entry && (game.user.isGM || entry.isOwner));
+const withIcon = row => ({ ...row, icon:ICONS[row.layout] ?? ICONS[row.type] ?? ICONS.entry });
 const documentHooks = ["createJournalEntry", "updateJournalEntry", "deleteJournalEntry", "createJournalEntryPage",
   "updateJournalEntryPage", "deleteJournalEntryPage", "updateFolder", "deleteFolder", "updateUser"];
 
@@ -23,6 +29,8 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
   panel = "library";
   type = "";
   folder = "*";
+  focusMode = false;
+  dialogPending = false;
   state = normalizeWorkspace(game.settings.get(ID, "workspace")?.[this.scope]);
   searchTimer = null;
   rebuildTimer = null;
@@ -64,20 +72,25 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     const rows = this.query.trim() ? search(filterRows(visible, criteria), this.query) : browse;
     const entryPages = current ? visible.filter(row => row.entryId === current.entryId && row.pageId) : [];
     const reading = current?.pageId ? current : entryPages[0];
+    const pageIndex = entryPages.findIndex(row => row.key === reading?.key);
     const pages = entryPages.map(row => ({ ...row, active: row.key === reading?.key }));
     const target = resolveTarget(game.journal, reading, game.user);
     return {
-      query: this.query, listTitle: t(this.query.trim() ? "results" : this.panel), rows,
-      typeOptions: [["",t("allTypes")], ...PAGE_TYPES.map(type => [type,t(type)])]
+      query: this.query, listTitle: t(this.query.trim() ? "results" : this.panel), rows:rows.map(withIcon),
+      focusMode:this.focusMode, canCreate:Boolean(game.user.isGM), canShow:Boolean(game.user.isGM && target?.page),
+      canAdd:mayEdit(resolveTarget(game.journal, current, game.user)?.entry),
+      previous:entryPages[pageIndex - 1]?.key, next:entryPages[pageIndex + 1]?.key,
+      readingKind:reading && t(reading.layout || reading.type),
+      typeOptions: [["",t("allTypes")], ...[...PAGE_TYPES, ...LAYOUT_TYPES].map(type => [type,t(type)])]
         .map(([value,label]) => ({ value, label, selected:value===this.type })),
       folderOptions: [["*",t("allFolders")], ...[...folders].sort((a,b) => a[1].localeCompare(b[1]))]
         .map(([value,label]) => ({ value, label, selected:value===this.folder })),
       panels: ["library","favorites","recent"].map(key => ({ key, title: t(key), active: key === this.panel && !this.query.trim() })),
-      tabs: this.state.tabs.map(key => indexed.get(key)).filter(Boolean).map(row => ({ ...row, active: row.key === current?.key })),
+      tabs: this.state.tabs.map(key => indexed.get(key)).filter(Boolean).map(row => ({ ...withIcon(row), active: row.key === current?.key })),
       pages, current, bookmarked: current && this.state.favorites.includes(current.key),
       reading, nativeKey: reading?.key ?? current?.key,
       content: pageContent(target?.page, {
-        isGM: game.user.isGM, base: document.baseURI, route: path => foundry.utils.getRoute(path)
+        isGM: game.user.isGM, ...urlOptions()
       })
     };
   }
@@ -114,6 +127,69 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     if (target.page && this.valid(key)) await sheet.goToPage?.(target.page.id);
   }
 
+  async createHandout(key) {
+    const entry = key ? this.valid(key)?.entry : null;
+    if (key ? !mayEdit(entry) : !game.user.isGM) return;
+    const folders = game.folders?.filter(folder => folder.type === "JournalEntry") ?? [];
+    const data = await handoutDialog(DialogV2, t, entry, folders, ICONS);
+    if (!data || (key ? !mayEdit(this.valid(key)?.entry) : !game.user.isGM)) return;
+    const fields = Object.fromEntries(data);
+    const schema = handoutPage(fields, t, urlOptions());
+    if (!schema) return;
+    if (entry) {
+      const [page] = await entry.createEmbeddedDocuments("JournalEntryPage", [schema]);
+      if (page) await this.openCreated(entry, page);
+    } else {
+      const folder = folders.find(folder => folder.id === fields.folder)?.id ?? null;
+      const journal = await foundry.documents.JournalEntry.implementation.create({
+        name:schema.name, folder, ownership:{default:0}, pages:[schema]
+      });
+      if (journal) await this.openCreated(journal, journal.pages.contents[0]);
+    }
+  }
+
+  async openCreated(entry, page) {
+    this.index = null;
+    this.query = "";
+    this.type = "";
+    this.folder = "*";
+    this.panel = "library";
+    return openJournal(entry, page?.id);
+  }
+
+  async showPage(key) {
+    if (!game.user.isGM) return;
+    const page = this.valid(key)?.page;
+    if (!page) return;
+    const users = eligibleRecipients(game.users);
+    if (!users.length) { ui.notifications.info(t("noPlayers")); return; }
+    const result = await audienceDialog(DialogV2, t, page.name, users);
+    if (!result || !game.user.isGM || !this.valid(key)?.page) return;
+    const selected = selectedRecipients(game.users, result.getAll("users"));
+    if (selected.length) await foundry.documents.collections.Journal.show(page, { users:selected, force:result.has("force") });
+  }
+
+  async openImage(key, element) {
+    const page = this.valid(key)?.page;
+    if (!page) return;
+    const { base, route } = urlOptions();
+    const src = mediaUrl(element.getAttribute("src"), base, route);
+    if (!src) return;
+    const popout = new foundry.applications.apps.ImagePopout({
+      src, uuid:page.uuid, caption:page.type === "image" ? page.image?.caption : "",
+      window:{ title:page.name }
+    });
+    return popout.render({ force:true });
+  }
+
+  async runDialog(action) {
+    if (this.dialogPending) return;
+    this.dialogPending = true;
+    try { await action(); }
+    catch (error) { console.error(ID, error); ui.notifications.warn(t("actionFailed")); }
+    finally { this.dialogPending = false; }
+  }
+
   _onRender(context, options) {
     super._onRender(context, options);
     const root = this.element.querySelector(".ajm");
@@ -132,6 +208,23 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
         this.render();
       });
     }
+    root.querySelector("[data-ajm-page-select]")?.addEventListener("change", event => this.activate(event.target.value, true));
+    const reader = root.querySelector("[data-reading-key]");
+    if (reader) {
+      for (const img of reader.querySelectorAll(".ajm-handout img")) {
+        img.tabIndex = 0;
+        img.setAttribute("role", "button");
+        img.setAttribute("aria-label", img.alt ? `${t("openImage")} · ${img.alt}` : t("openImage"));
+        img.title = t("openImage");
+        const view = event => {
+          event.preventDefault();
+          event.stopPropagation();
+          this.runDialog(() => this.openImage(reader.dataset.readingKey, img));
+        };
+        img.addEventListener("click", view);
+        img.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") view(event); });
+      }
+    }
     if (this.searchPosition !== null) {
       input.focus({ preventScroll: true });
       this.searchPosition = null;
@@ -149,6 +242,9 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
       const button = event.target.closest("button[data-action-key]");
       if (!button) return;
       const { actionKey, key } = button.dataset;
+      if (actionKey === "create" || actionKey === "add") return this.runDialog(() => this.createHandout(key));
+      if (actionKey === "show") return this.runDialog(() => this.showPage(key));
+      if (actionKey === "focus") { this.focusMode = !this.focusMode; return this.render(); }
       if (actionKey === "open" || actionKey === "page") return this.activate(key, actionKey === "page");
       if (actionKey === "native") {
         this.openNative(key).catch(error => { console.error(ID, error); ui.notifications.warn(t("unavailable")); });

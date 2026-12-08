@@ -1,12 +1,16 @@
-<div class="ajm">
+<div class="ajm {{#if focusMode}}ajm-focus{{/if}}">
   <header class="ajm-header">
     <i class="fa-solid fa-book-open" aria-hidden="true"></i><h1>{{ajmT "title"}}</h1>
-    <input type="search" maxlength="120" placeholder="{{ajmT "search"}}" aria-label="{{ajmT "search"}}" value="{{query}}" autocomplete="off">
+    <div class="ajm-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" maxlength="120" placeholder="{{ajmT "search"}}" aria-label="{{ajmT "search"}}" value="{{query}}" autocomplete="off"></div>
+    <div class="ajm-head-actions">
+      {{#if canCreate}}<button type="button" class="ajm-primary" data-action-key="create"><i class="fa-solid fa-plus" aria-hidden="true"></i> {{ajmT "newHandout"}}</button>{{/if}}
+      <button type="button" class="ajm-icon" data-action-key="focus" aria-pressed="{{focusMode}}" title="{{ajmT "focus"}}" aria-label="{{ajmT "focus"}}"><i class="fa-solid fa-book-open-reader" aria-hidden="true"></i></button>
+    </div>
   </header>
   <nav class="ajm-tabs" aria-label="{{ajmT "tabs"}}">
     {{#each tabs}}
       <span class="ajm-tab {{#if active}}active{{/if}}">
-        <button type="button" aria-pressed="{{active}}" data-action-key="open" data-key="{{key}}" title="{{entry}}">{{#if page}}{{page}}{{else}}{{entry}}{{/if}}</button>
+        <button type="button" aria-pressed="{{active}}" data-action-key="open" data-key="{{key}}" title="{{entry}}"><i class="fa-solid {{icon}}" aria-hidden="true"></i> {{#if page}}{{page}}{{else}}{{entry}}{{/if}}</button>
         <button type="button" data-action-key="close" data-key="{{key}}" aria-label="{{ajmT "close"}}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </span>
     {{/each}}
@@ -28,28 +32,36 @@
       <ul>
         {{#each rows}}<li>
           <button type="button" class="ajm-result" data-action-key="open" data-key="{{key}}">
-            <span>{{#if page}}{{page}}{{else}}{{entry}}{{/if}}</span>
-            {{#if page}}<small>{{entry}}{{#if folder}} · {{folder}}{{/if}}</small>
-            {{else if folder}}<small>{{folder}}</small>{{/if}}
-            {{#if snippet}}<small>{{snippet}}</small>{{/if}}
+            <i class="fa-solid {{icon}} ajm-result-icon" aria-hidden="true"></i>
+            <span class="ajm-result-text"><strong>{{#if page}}{{page}}{{else}}{{entry}}{{/if}}</strong>
+              {{#if page}}<small>{{entry}}{{#if folder}} · {{folder}}{{/if}}</small>
+              {{else if folder}}<small>{{folder}}</small>{{/if}}
+              {{#if snippet}}<small>{{snippet}}</small>{{/if}}
+            </span>
           </button>
         </li>{{else}}<li class="ajm-empty">{{ajmT "empty"}}</li>{{/each}}
       </ul>
     </aside>
-    <section class="ajm-reader">
+    <section class="ajm-reader" data-reading-key="{{reading.key}}">
       {{#with current}}
         <header class="ajm-reader-title">
-          <div>{{#if ../reading}}<small>{{entry}}</small>{{/if}}<h2>{{#if ../reading}}{{../reading.page}}{{else}}{{entry}}{{/if}}</h2></div>
+          <div>{{#if ../reading}}<small>{{entry}} · {{../readingKind}}</small>{{/if}}<h2>{{#if ../reading}}{{../reading.page}}{{else}}{{entry}}{{/if}}</h2></div>
           <button type="button" data-action-key="bookmark" data-key="{{key}}" aria-pressed="{{../bookmarked}}" title="{{#if ../bookmarked}}{{ajmT "unpin"}}{{else}}{{ajmT "pin"}}{{/if}}" aria-label="{{#if ../bookmarked}}{{ajmT "unpin"}}{{else}}{{ajmT "pin"}}{{/if}}">
             <i class="{{#if ../bookmarked}}fa-solid{{else}}fa-regular{{/if}} fa-star" aria-hidden="true"></i>
           </button>
-          <button type="button" class="ajm-primary" data-action-key="native" data-key="{{../nativeKey}}">{{ajmT "native"}}</button>
+          {{#if ../canShow}}<button type="button" class="ajm-primary" data-action-key="show" data-key="{{../nativeKey}}"><i class="fa-solid fa-display" aria-hidden="true"></i> {{ajmT "show"}}</button>{{/if}}
+          <button type="button" data-action-key="native" data-key="{{../nativeKey}}" title="{{ajmT "native"}}"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> {{#if ../canAdd}}{{ajmT "edit" }}{{else}}{{ajmT "native"}}{{/if}}</button>
         </header>
-        {{#if ../pages}}
-          <nav class="ajm-pages" aria-label="{{ajmT "pages"}}">
-            {{#each ../pages}}<button type="button" aria-pressed="{{active}}" data-action-key="page" data-key="{{key}}">{{page}}</button>{{/each}}
-          </nav>
-        {{/if}}
+        <nav class="ajm-pages" aria-label="{{ajmT "pages"}}">
+          {{#if ../pages}}
+            <button type="button" class="ajm-icon" aria-label="{{ajmT "previous"}}" title="{{ajmT "previous"}}" data-action-key="page" data-key="{{../previous}}" {{#unless ../previous}}disabled{{/unless}}><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+            <select data-ajm-page-select aria-label="{{ajmT "pages"}}">
+              {{#each ../pages}}<option value="{{key}}" {{#if active}}selected{{/if}}>{{page}}</option>{{/each}}
+            </select>
+            <button type="button" class="ajm-icon" aria-label="{{ajmT "next"}}" title="{{ajmT "next"}}" data-action-key="page" data-key="{{../next}}" {{#unless ../next}}disabled{{/unless}}><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+          {{/if}}
+          {{#if ../canAdd}}<button type="button" data-action-key="add" data-key="{{key}}"><i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i> {{ajmT "addPage"}}</button>{{/if}}
+        </nav>
         {{#with ../content}}
           {{#if text}}<article class="ajm-handout">{{{html}}}</article>{{/if}}
           {{#if image}}<figure class="ajm-handout ajm-figure">
@@ -64,7 +76,9 @@
             <iframe src="{{src}}" title="{{@root.reading.page}}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation" allowfullscreen></iframe>
           </div>{{/if}}
         {{else}}{{#if ../reading}}<p class="ajm-empty">{{ajmT "media"}}</p>{{/if}}{{/with}}
-      {{else}}<p class="ajm-empty">{{ajmT "select"}}</p>{{/with}}
+      {{else}}<div class="ajm-welcome"><i class="fa-solid fa-book-open" aria-hidden="true"></i><p class="ajm-empty">{{ajmT "select"}}</p>
+        {{#if canCreate}}<button type="button" data-action-key="create"><i class="fa-solid fa-plus" aria-hidden="true"></i> {{ajmT "newHandout"}}</button>{{/if}}
+      </div>{{/with}}
     </section>
   </div>
 </div>
