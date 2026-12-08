@@ -247,3 +247,7 @@
 .ajm-folder-group > summary { font-weight:700; }
 .ajm-library-tree .ajm-result[aria-current="page"] { border-color:#999; background:#464646; }
 .ajm-page-list strong.ajm-journal-heading { padding:5px 8px; }
+
+.ajm-source-folder { list-style:none; padding-inline-start:8px; }
+.ajm-source-folder ol { list-style:none; padding-inline-start:8px; }
+.ajm-source-folder[hidden] { display:none !important; }

@@ -86,14 +86,14 @@ export function normalizeWorkspace(value = {}) {
     favorites: ids(value?.favorites), recent: ids(value?.recent).slice(0, 18) };
 }
 
-export function groupLibrary(rows, { unfiled, shared, activeEntry }) {
+export function groupLibrary(rows, { unfiled, activeEntry }) {
   const folders = new Map();
   for (const row of rows) {
     // Individually shared pages identify their source journal without exposing its folder.
-    const key = row.standalone ? "shared" : "folder:" + row.folderId;
+    const key = "folder:" + row.folderId;
     if (!folders.has(key)) folders.set(key, {
-      title:row.standalone ? shared : row.folder || unfiled,
-      shared:Boolean(row.standalone), open:row.standalone || !row.folderId, journals:new Map()
+      title:row.folder || unfiled,
+      open:row.standalone || !row.folderId, journals:new Map()
     });
     const group = folders.get(key);
     if (row.entryId === activeEntry) group.open = true;
@@ -106,5 +106,5 @@ export function groupLibrary(rows, { unfiled, shared, activeEntry }) {
   }
   return [...folders.values()].map(group => ({
     ...group, journals:[...group.journals.values()].sort((a,b) => a.title.localeCompare(b.title))
-  })).sort((a,b) => Number(b.shared) - Number(a.shared) || a.title.localeCompare(b.title));
+  })).sort((a,b) => a.title.localeCompare(b.title));
 }

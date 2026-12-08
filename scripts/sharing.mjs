@@ -24,10 +24,11 @@ export function individualPages(journals, user) {
   return pages.sort((a, b) => a.page.name.localeCompare(b.page.name));
 }
 
-export function renderPageShortcuts(root, { journals, user, title, image, open }) {
+export function renderPageShortcuts(root, { journals, user, image, open }) {
   const list = root.matches(".directory-list") ? root : root.querySelector(".directory-list");
   if (!list) return;
-  list.querySelector(".ajm-shared-pages")?.remove();
+  list.querySelectorAll(".ajm-shared-pages").forEach(group => group.remove());
+  list.querySelectorAll(".ajm-source-folder").forEach(group => group.remove());
   for (const row of list.querySelectorAll("[data-entry-id]")) {
     if (sharedSource(journals.get(row.dataset.entryId))) row.classList.add("ajm-retired-copy");
   }
@@ -43,14 +44,43 @@ export function renderPageShortcuts(root, { journals, user, title, image, open }
   if (!pages.length) return;
 
   const doc = list.ownerDocument;
-  const section = doc.createElement(["UL", "OL"].includes(list.tagName) ? "li" : "section");
-  section.className = "ajm-shared-pages";
-  const heading = doc.createElement("h3");
-  heading.textContent = title;
-  section.append(heading);
-  const shortcuts = doc.createElement("ul");
-  section.append(shortcuts);
+  const folders = new Map();
+  function folderList(folder) {
+    if (!folder) return list;
+    if (folders.has(folder.id)) return folders.get(folder.id);
+    const native = [...list.querySelectorAll("[data-folder-id]")]
+      .find(row => row.dataset.folderId === folder.id)?.querySelector(":scope > .subdirectory");
+    if (native) { folders.set(folder.id, native); return native; }
+    const row = doc.createElement("li");
+    row.className = "ajm-source-folder";
+    const details = doc.createElement("details");
+    details.open = true;
+    const label = doc.createElement("summary");
+    label.textContent = folder.name;
+    const contents = doc.createElement("ol");
+    details.append(label, contents);
+    row.append(details);
+    folders.set(folder.id, contents);
+    folderList(folder.folder).append(row);
+    return contents;
+  }
+  const records = new Map();
   for (const { entry, page } of pages) {
+    if (!records.has(entry.id)) {
+      const section = doc.createElement(["UL", "OL"].includes(list.tagName) ? "li" : "section");
+      section.className = "ajm-shared-pages";
+      const details = doc.createElement("details");
+      details.open = true;
+      const heading = doc.createElement("summary");
+      heading.textContent = entry.name;
+      details.append(heading);
+      const shortcuts = doc.createElement("ul");
+      details.append(shortcuts);
+      section.append(details);
+      folderList(entry.folder).append(section);
+      records.set(entry.id, { section, shortcuts, name:entry.name });
+    }
+    const { shortcuts } = records.get(entry.id);
     const row = doc.createElement("li");
     const button = doc.createElement("button");
     button.type = "button";
@@ -70,13 +100,18 @@ export function renderPageShortcuts(root, { journals, user, title, image, open }
     row.append(button);
     shortcuts.append(row);
   }
-  list.prepend(section);
+
 
   if (!search) return;
   const applyFilter = () => {
     const query = normalize(search.value).trim();
-    for (const row of shortcuts.children) row.hidden = !normalize(row.textContent).includes(query);
-    section.hidden = [...shortcuts.children].every(row => row.hidden);
+    for (const { section, shortcuts, name } of records.values()) {
+      for (const row of shortcuts.children) row.hidden = !normalize(name + " " + row.textContent).includes(query);
+      section.hidden = [...shortcuts.children].every(row => row.hidden);
+    }
+    for (const folder of list.querySelectorAll(".ajm-source-folder")) {
+      folder.hidden = !folder.querySelector(".ajm-shared-pages:not([hidden])");
+    }
   };
   // The directory may re-render its list while retaining the search field.
   searchHandlers.set(search, applyFilter);

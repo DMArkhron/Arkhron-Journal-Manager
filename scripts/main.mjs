@@ -93,7 +93,7 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     return {
       query: this.query, listTitle: t(this.query.trim() ? "results" : this.panel),
       rows:results, tree, groups:tree && groupLibrary(results, {
-        unfiled:t("unfiled"), shared:t("sharedPages"), activeEntry:current?.entryId
+        unfiled:t("unfiled"), activeEntry:current?.entryId
       }),
       canOpenEntry:canRead(target?.entry, game.user), recordTitle:current?.sourceTitle || current?.entry,
       focusMode:this.focusMode, canCreate:Boolean(game.user.isGM), canShow:Boolean(game.user.isGM && target?.page),
@@ -544,7 +544,7 @@ Hooks.once("ready", () => {
   });
   Hooks.on("renderJournalDirectory", (_app, root) => {
     renderPageShortcuts(root, {
-      journals:game.journal, user:game.user, title:t("sharedPages"),
+      journals:game.journal, user:game.user,
       image:page => pageImage(page, urlOptions()), open:openJournal
     });
   });
