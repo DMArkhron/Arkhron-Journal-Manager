@@ -1,12 +1,21 @@
 import { escape, HANDOUT_TYPES, handoutLabels } from "./handouts.mjs";
 
+function collectForm(form) {
+  if (!form.reportValidity()) return null;
+  const data = new FormData(form);
+  const picker = form.querySelector('file-picker[name="image"]');
+  // Read the path shown by Foundry's picker, including a deliberate clear.
+  const image = picker?.input?.value ?? picker?.value;
+  if (typeof image === "string") data.set("image", image);
+  return data;
+}
+
 function form(Dialog, title, content, action, cancel) {
   return Dialog.wait({
     window:{ title }, classes:["ajm-dialog"], position:{ width:570 },
     content:`<div class="ajm-dialog-body">${content}</div>`,
     buttons:[
-      { action:"accept", label:action, default:true, callback:(_event,button) =>
-        button.form.reportValidity() ? new FormData(button.form) : null },
+      { action:"accept", label:action, default:true, callback:(_event,button) => collectForm(button.form) },
       { action:"cancel", label:cancel, callback:() => null }
     ],
     rejectClose:false

@@ -172,6 +172,7 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
       throw new Error("The journal page changed while editing.");
     }
     const input = Object.fromEntries(result);
+    input.image ??= fields.image;
     if (!game.user.isGM) input.secret = fields.secret;
     const update = handoutPage(input, t, urlOptions());
     if (!update) return;
