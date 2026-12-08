@@ -7,6 +7,8 @@ A journal workspace for Foundry VTT V14, designed for any game system and launch
 Paste the [manifest URL](https://raw.githubusercontent.com/DMArkhron/Arkhron-Journal-Manager/main/module.json) into **Add-on Modules → Install Module**. Enable **Arkhron Hub** (0.8.5 or later) and **Arkhron Journal Manager** in your world. Use the book icon in the Hub to open the workspace.
 
 - Search world journal and page names, folder names and plain text from native text pages. A search shows up to 80 results.
+- Filter the library, bookmarks, recent pages and search by folder and page type (text, image, video, PDF or other).
+- The module registers an Arkhron JournalEntry sheet as the default for ordinary world journal opens. Existing custom sheet selections can be changed in Foundry's sheet configuration. When another module supplies a default JournalEntry sheet, select Arkhron there. To use the native default again, disable **Use as the default journal reader** and reload.
 - Use the library, bookmarks and recent views to open workspace tabs. Tabs and history are kept per world and user in the current browser or client.
 - Select a journal to open its first readable page. The reader displays formatted text, embedded images and videos, native image pages with captions, and native video pages with playback controls. YouTube and Vimeo use embedded players. Use **Open in Foundry** to edit or open unsupported page types.
 - The workspace respects Foundry document permissions and excludes secret sections from player previews and search. Compendiums are outside the world search.

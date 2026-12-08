@@ -16,6 +16,14 @@
       <nav class="ajm-panels" aria-label="{{ajmT "library"}}">
         {{#each panels}}<button type="button" aria-pressed="{{active}}" data-action-key="panel" data-key="{{key}}">{{title}}</button>{{/each}}
       </nav>
+      <div class="ajm-filters">
+        <label>{{ajmT "type"}}
+          <select data-ajm-filter="type">{{#each typeOptions}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+        </label>
+        <label>{{ajmT "folder"}}
+          <select data-ajm-filter="folder">{{#each folderOptions}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+        </label>
+      </div>
       <h2>{{listTitle}}</h2>
       <ul>
         {{#each rows}}<li>

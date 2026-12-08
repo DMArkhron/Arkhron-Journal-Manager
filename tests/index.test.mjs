@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildIndex, plainText, search, resolveTarget, normalizeWorkspace } from "../scripts/index.mjs";
+import { buildIndex, plainText, search, resolveTarget, normalizeWorkspace, filterRows } from "../scripts/index.mjs";
 
 const reader = { isGM: false };
 const gm = { isGM: true };
@@ -45,6 +45,17 @@ test("permission changes invalidate targets opened by saved tabs or bookmarks", 
 test("workspace restoration deduplicates saved targets and chooses a valid active key", () => {
   const state = normalizeWorkspace({tabs:["a","b","a"], active:"missing", favorites:["b","b"], recent:["a",4]});
   assert.deepEqual(state, {tabs:["a","b"], active:"b", favorites:["b"], recent:["a"]});
+});
+
+test("folder and page type restrict search and saved entries without including restricted pages", () => {
+  const { entries, entry, pages } = fixture();
+  entry.folder.id = "story";
+  pages.set("picture", { id:"picture", name:"Cripta ilustrada", type:"image", testUserPermission:access(true) });
+  pages.set("otherPicture", { id:"otherPicture", name:"Cripta privada", type:"image", testUserPermission:access(false) });
+  const rows = buildIndex(entries, reader, value=>value);
+  const filtered = filterRows(rows, {type:"image",folder:"story"}, ["journal:"]);
+  assert.deepEqual(search(filtered, "cripta").map(row=>row.pageId), ["picture"]);
+  assert.equal(filterRows(rows,{type:"image",folder:""}).length, 0);
 });
 
 test("player text policy removes secret sections before reading text and omits unresolved UUID links", () => {

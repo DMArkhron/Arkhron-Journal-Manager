@@ -1,11 +1,14 @@
-import { buildIndex, search, normalizeWorkspace, resolveTarget } from "./index.mjs";
+import { buildIndex, search, normalizeWorkspace, resolveTarget, PAGE_TYPES, filterRows, keyOf } from "./index.mjs";
 import { LANGUAGES, translate } from "./i18n.mjs";
 import { pageContent } from "./reader.mjs";
+import { journalSheet } from "./sheet.mjs";
 
 const ID = "arkhron-journal-manager";
 const HUB = "arkhron-hub";
 const t = key => translate(key, game.settings.get(ID, "language"));
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+const NativeJournalSheet = foundry.applications.sheets.journal.JournalEntrySheet;
+const nativeSheets = new WeakMap();
 const documentHooks = ["createJournalEntry", "updateJournalEntry", "deleteJournalEntry", "createJournalEntryPage",
   "updateJournalEntryPage", "deleteJournalEntryPage", "updateFolder", "deleteFolder", "updateUser"];
 
@@ -18,6 +21,8 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
   index = null;
   query = "";
   panel = "library";
+  type = "";
+  folder = "*";
   state = normalizeWorkspace(game.settings.get(ID, "workspace")?.[this.scope]);
   searchTimer = null;
   rebuildTimer = null;
@@ -43,16 +48,30 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     const visible = this.index.filter(row => resolveTarget(game.journal, row, game.user));
     const indexed = new Map(visible.map(row => [row.key, row]));
     const current = indexed.get(this.state.active) ?? this.state.tabs.map(key => indexed.get(key)).find(Boolean);
-    const browse = this.panel === "favorites" ? this.state.favorites.map(key => indexed.get(key)).filter(Boolean) :
-      this.panel === "recent" ? this.state.recent.map(key => indexed.get(key)).filter(Boolean) :
-        visible.filter(row => !row.pageId).sort((a,b) => a.folder.localeCompare(b.folder) || a.entry.localeCompare(b.entry));
-    const rows = this.query.trim() ? search(visible, this.query) : browse;
+    const folders = new Map(visible.map(row => [row.folderId, row.folder || t("unfiled")]));
+    if (this.folder !== "*" && !folders.has(this.folder)) this.folder = "*";
+    const criteria = { type: this.type, folder: this.folder };
+    const saved = this.panel === "library" ? null : this.state[this.panel];
+    let browse = filterRows(visible, criteria, saved);
+    if (saved) {
+      const priority = new Map(saved.map((key, i) => [key, i]));
+      const rank = row => priority.get(row.key) ?? priority.get(keyOf(row.entryId)) ?? Infinity;
+      browse.sort((a,b) => rank(a) - rank(b));
+    } else {
+      browse = browse.filter(row => this.type || !row.pageId)
+        .sort((a,b) => a.folder.localeCompare(b.folder) || a.entry.localeCompare(b.entry));
+    }
+    const rows = this.query.trim() ? search(filterRows(visible, criteria), this.query) : browse;
     const entryPages = current ? visible.filter(row => row.entryId === current.entryId && row.pageId) : [];
     const reading = current?.pageId ? current : entryPages[0];
     const pages = entryPages.map(row => ({ ...row, active: row.key === reading?.key }));
     const target = resolveTarget(game.journal, reading, game.user);
     return {
       query: this.query, listTitle: t(this.query.trim() ? "results" : this.panel), rows,
+      typeOptions: [["",t("allTypes")], ...PAGE_TYPES.map(type => [type,t(type)])]
+        .map(([value,label]) => ({ value, label, selected:value===this.type })),
+      folderOptions: [["*",t("allFolders")], ...[...folders].sort((a,b) => a[1].localeCompare(b[1]))]
+        .map(([value,label]) => ({ value, label, selected:value===this.folder })),
       panels: ["library","favorites","recent"].map(key => ({ key, title: t(key), active: key === this.panel && !this.query.trim() })),
       tabs: this.state.tabs.map(key => indexed.get(key)).filter(Boolean).map(row => ({ ...row, active: row.key === current?.key })),
       pages, current, bookmarked: current && this.state.favorites.includes(current.key),
@@ -80,14 +99,17 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     this.state.active = key;
     this.state.recent = [key, ...this.state.recent.filter(id => id !== key)].slice(0, 18);
     this.persist();
-    this.render();
+    return this.render({ force: true });
   }
 
   async openNative(key) {
     const target = this.valid(key);
     if (!target) { ui.notifications.warn(t("unavailable")); this.invalidate(); return; }
-    const sheet = target.entry.sheet;
-    if (!sheet) return;
+    let sheet = nativeSheets.get(target.entry);
+    if (!sheet) {
+      sheet = new NativeJournalSheet({ document: target.entry });
+      nativeSheets.set(target.entry, sheet);
+    }
     await sheet.render({ force: true, ...(target.page ? { pageId: target.page.id } : {}) });
     if (target.page && this.valid(key)) await sheet.goToPage?.(target.page.id);
   }
@@ -103,6 +125,13 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
       if (start > 0 && start < video.duration) video.currentTime = start;
     }, { once: true });
     const input = root.querySelector("input[type=search]");
+    for (const filter of root.querySelectorAll("select[data-ajm-filter]")) {
+      filter.addEventListener("change", () => {
+        if (filter.dataset.ajmFilter === "type") this.type = filter.value;
+        else this.folder = filter.value;
+        this.render();
+      });
+    }
     if (this.searchPosition !== null) {
       input.focus({ preventScroll: true });
       this.searchPosition = null;
@@ -157,12 +186,37 @@ function openWorkspace() {
   workspace ??= new JournalWorkspace();
   return workspace.render({ force: true });
 }
+
+async function openJournal(entry, pageId) {
+  const target = { entryId: entry.id, pageId };
+  if (!resolveTarget(game.journal, target, game.user)) return false;
+  workspace ??= new JournalWorkspace();
+  workspace.index ??= buildIndex(game.journal, game.user);
+  const key = keyOf(entry.id, pageId);
+  if (!workspace.row(key)) workspace.index = buildIndex(game.journal, game.user);
+  await workspace.activate(key);
+  return true;
+}
+
+const ArkhronSheet = journalSheet(NativeJournalSheet, {
+  isEnabled: () => game.ready && game.settings.get(ID, "defaultReader"),
+  isWorldEntry: entry => !entry.pack && game.journal.get(entry.id) === entry,
+  open: openJournal
+});
+
 Hooks.once("init", () => {
   game.settings.register(ID, "language", {
     name: "Journal Manager — Language", scope: "client", config: true, choices: LANGUAGES, type: String, default: "en",
     onChange: () => workspace?.invalidate()
   });
   game.settings.register(ID, "workspace", { scope: "client", config: false, type: Object, default: {} });
+  game.settings.register(ID, "defaultReader", {
+    name: t("defaultReader"), hint: t("defaultHint"), scope: "world", config: true,
+    type: Boolean, default: true, requiresReload: true
+  });
+  foundry.applications.apps.DocumentSheetConfig.registerSheet(foundry.documents.JournalEntry, ID, ArkhronSheet, {
+    label: "Arkhron Journal Manager", makeDefault: game.settings.get(ID, "defaultReader")
+  });
   Handlebars.registerHelper("ajmT", t);
 });
 

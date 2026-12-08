@@ -1,6 +1,7 @@
 import { readableFragment } from "./reader.mjs";
 export const OBSERVER = "OBSERVER";
-const keyOf = (entryId, pageId) => `${entryId}:${pageId ?? ""}`;
+export const keyOf = (entryId, pageId) => `${entryId}:${pageId ?? ""}`;
+export const PAGE_TYPES = ["text", "image", "video", "pdf", "other"];
 export const normalize = value => String(value ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 
 export function canRead(document, user) {
@@ -28,13 +29,15 @@ export function buildIndex(entries, user, toText = plainText) {
   for (const entry of entries) {
     if (!canRead(entry, user)) continue;
     const folder = entry.folder?.name ?? "";
-    rows.push({ entryId: entry.id, pageId: "", key: keyOf(entry.id), entry: entry.name, page: "", folder, text: "" });
+    const folderId = entry.folder?.id ?? "";
+    rows.push({ entryId: entry.id, pageId: "", key: keyOf(entry.id), entry: entry.name, page: "", folder, folderId, text: "" });
     for (const page of [...entry.pages].sort((a,b) => (a.sort ?? 0) - (b.sort ?? 0))) {
       if (!canRead(page, user)) continue;
       const text = page.type === "text" && typeof page.text?.content === "string" ? toText(page.text.content, user.isGM) : "";
       rows.push({
         entryId: entry.id, pageId: page.id, key: keyOf(entry.id, page.id),
-        entry: entry.name, page: page.name, folder, text
+        entry: entry.name, page: page.name, folder, folderId, text,
+        type: PAGE_TYPES.includes(page.type) ? page.type : "other"
       });
     }
   }
@@ -42,6 +45,14 @@ export function buildIndex(entries, user, toText = plainText) {
     ...row, nameIndex: normalize(`${row.entry} ${row.page}`),
     bodyIndex: normalize(row.text), folderIndex: normalize(row.folder)
   }));
+}
+
+export function filterRows(rows, { type = "", folder = "*" } = {}, savedKeys = null) {
+  const inFolder = folder === "*" ? rows : rows.filter(row => row.folderId === folder);
+  const matching = type ? inFolder.filter(row => row.pageId && row.type === type) : inFolder;
+  if (!savedKeys) return matching;
+  const saved = new Set(savedKeys);
+  return matching.filter(row => saved.has(row.key) || (type && saved.has(keyOf(row.entryId))));
 }
 
 export function search(rows, input, limit = 80) {

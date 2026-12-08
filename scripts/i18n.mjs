@@ -1,5 +1,17 @@
 export const LANGUAGES = { en:"English", "pt-BR":"Português (Brasil)", es:"Español", ru:"Русский", de:"Deutsch", fr:"Français", it:"Italiano" };
 const lines = {
+  defaultReader:["Use as the default journal reader","Usar como leitor padrão de Jornais","Usar como lector de diarios predeterminado","Использовать как основной просмотрщик журналов","Als Standard-Journalleser verwenden","Utiliser comme lecteur de journaux par défaut","Usa come lettore di diari predefinito"],
+  defaultHint:["Open world journals in Arkhron. The native editor remains available from the workspace.","Abre os jornais do mundo no Arkhron. O editor nativo continua disponível no painel.","Abre los diarios del mundo en Arkhron. El editor nativo sigue disponible.","Открывает журналы мира в Arkhron. Встроенный редактор остаётся доступен.","Öffnet Weltjournale in Arkhron. Der native Editor bleibt verfügbar.","Ouvre les journaux du monde dans Arkhron. L’éditeur natif reste disponible.","Apre i diari del mondo in Arkhron. L’editor nativo resta disponibile."],
+  type:["Page type","Tipo de página","Tipo de página","Тип страницы","Seitentyp","Type de page","Tipo di pagina"],
+  folder:["Folder","Pasta","Carpeta","Папка","Ordner","Dossier","Cartella"],
+  allTypes:["All types","Todos os tipos","Todos los tipos","Все типы","Alle Typen","Tous les types","Tutti i tipi"],
+  allFolders:["All folders","Todas as pastas","Todas las carpetas","Все папки","Alle Ordner","Tous les dossiers","Tutte le cartelle"],
+  unfiled:["No folder","Sem pasta","Sin carpeta","Без папки","Ohne Ordner","Sans dossier","Senza cartella"],
+  text:["Text","Texto","Texto","Текст","Text","Texte","Testo"],
+  image:["Images","Imagens","Imágenes","Изображения","Bilder","Images","Immagini"],
+  video:["Videos","Vídeos","Vídeos","Видео","Videos","Vidéos","Video"],
+  pdf:["PDF","PDF","PDF","PDF","PDF","PDF","PDF"],
+  other:["Other","Outros","Otros","Другие","Andere","Autres","Altri"],
   title:["Journal Manager","Gerenciador de Jornais","Gestor de diarios","Менеджер журналов","Journalverwaltung","Gestion des journaux","Gestore diari"],
   library:["Library","Biblioteca","Biblioteca","Библиотека","Bibliothek","Bibliothèque","Biblioteca"],
   search:["Search journals and pages","Buscar jornais e páginas","Buscar diarios y páginas","Поиск журналов и страниц","Journale und Seiten suchen","Rechercher des journaux et des pages","Cerca diari e pagine"],
