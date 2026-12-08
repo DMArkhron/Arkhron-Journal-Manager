@@ -2,6 +2,7 @@ import { readableFragment } from "./reader.mjs";
 export const OBSERVER = "OBSERVER";
 export const keyOf = (entryId, pageId) => `${entryId}:${pageId ?? ""}`;
 export const PAGE_TYPES = ["text", "image", "video", "pdf", "other"];
+export const sharedSource = entry => entry?.flags?.["arkhron-journal-manager"]?.sharedSource;
 export const LAYOUT_TYPES = ["npc", "place", "treasure", "handout"];
 export const normalize = value => String(value ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -27,13 +28,20 @@ export function plainText(html, isGM, dom = document) {
 
 export function buildIndex(entries, user, toText = plainText) {
   const rows = [];
-  for (const entry of entries) {
+  const journals = [...entries];
+  const published = new Set(journals.flatMap(entry => {
+    const source = sharedSource(entry);
+    return source && canRead(entry, user) ? [keyOf(source.entryId, source.pageId)] : [];
+  }));
+  for (const entry of journals) {
+    const isShared = Boolean(sharedSource(entry));
+    if (isShared && user.isGM) continue;
     const entryReadable = canRead(entry, user);
     const folder = entry.folder?.name ?? "";
     const folderId = entry.folder?.id ?? "";
-    if (entryReadable) rows.push({ entryId: entry.id, pageId: "", key: keyOf(entry.id), entry: entry.name, page: "", folder, folderId, text: "" });
+    if (entryReadable) rows.push({ entryId: entry.id, pageId: "", key: keyOf(entry.id), entry: entry.name, page: "", folder, folderId, text: "", shared:isShared });
     for (const page of [...entry.pages].sort((a,b) => (a.sort ?? 0) - (b.sort ?? 0))) {
-      if (!canRead(page, user)) continue;
+      if (!canRead(page, user) || (!user.isGM && published.has(keyOf(entry.id, page.id)))) continue;
       const text = page.type === "text" && typeof page.text?.content === "string" ? toText(page.text.content, user.isGM) : "";
       rows.push({
         entryId: entry.id, pageId: page.id, key: keyOf(entry.id, page.id),

@@ -20,3 +20,7 @@ Paste the [manifest URL](https://raw.githubusercontent.com/DMArkhron/Arkhron-Jou
 ## Verify
 
 Run `node --test tests/*.test.mjs` for the permission, search and workspace tests. For a Foundry acceptance test, give a player access to a handout and restrict a second page of the same journal to the GM. Add the same keyword to both pages. As the player, check that the search shows only the handout and that a previously bookmarked page no longer opens when its permission is revoked.
+
+### Individually shared pages
+
+If a player can observe a page but cannot open its parent journal, the active GM synchronizes a separate, single-page entry in the native Journals sidebar. It uses the page name and grants access only to the affected players. Edit and configure permissions on the source page. The mirrored entry follows source updates and revocations, and excludes hidden blocks and GM notes. In **Show to players**, the image option opens the Foundry image viewer and the persistent-access option grants access to the selected page.

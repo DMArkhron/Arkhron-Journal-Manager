@@ -1,11 +1,13 @@
-import { buildIndex, canRead, search, normalizeWorkspace, resolveTarget, PAGE_TYPES, LAYOUT_TYPES, filterRows, keyOf } from "./index.mjs";
+import { buildIndex, canRead, sharedSource, search, normalizeWorkspace, resolveTarget, PAGE_TYPES, LAYOUT_TYPES, filterRows, keyOf } from "./index.mjs";
 import { LANGUAGES, translate } from "./i18n.mjs";
-import { formatText, mediaUrl, pageContent } from "./reader.mjs";
+import { formatText, mediaUrl, pageContent, readableFragment } from "./reader.mjs";
 import { journalSheet } from "./sheet.mjs";
 import { escape, handoutPage, readHandout, createJournalHandout, transferJournalPage, pageObserverUpdates, eligibleRecipients, selectedRecipients } from "./handouts.mjs";
 import { audienceDialog, handoutDialog, movePageDialog, moveFolderDialog } from "./dialogs.mjs";
 
 import { bindJournalMenu, bindPageDrag, folderPath, pageOrderUpdates } from "./organizer.mjs";
+
+import { reconcileSharedJournal } from "./sharing.mjs";
 
 const ID = "arkhron-journal-manager";
 const HUB = "arkhron-hub";
@@ -87,8 +89,9 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
       (game.user.isGM && profile.secret) || mediaUrl(profile.image, urls.base, urls.route));
     return {
       query: this.query, listTitle: t(this.query.trim() ? "results" : this.panel), rows:rows.map(row => {
-        const doc = row.pageId && resolveTarget(game.journal, row, game.user)?.page;
-        return { ...withIcon(row), thumbnail:doc && this.pageImage(doc, urls) };
+        const target = (row.pageId || row.shared) && resolveTarget(game.journal, row, game.user);
+        const page = target?.page ?? (row.shared ? target?.entry.pages.contents[0] : null);
+        return { ...withIcon(row), thumbnail:canRead(page, game.user) && this.pageImage(page, urls) };
       }),
       focusMode:this.focusMode, canCreate:Boolean(game.user.isGM), canShow:Boolean(game.user.isGM && target?.page),
       canAdd:mayEdit(target?.entry), canEdit:mayEdit(target?.page ?? target?.entry), canDeletePage:mayEdit(target?.page),
@@ -323,7 +326,9 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   pageImage(page, { base, route } = urlOptions()) {
-    return mediaUrl(page.type === "image" ? page.src : readHandout(page)?.image, base, route);
+    const content = page.type === "text" ? readableFragment(page.text?.content, false).content : null;
+    const image = content?.querySelector(".ajm-profile-art img") ?? content?.querySelector("img[src]");
+    return mediaUrl(page.type === "image" ? page.src : image?.getAttribute("src"), base, route);
   }
 
   async showPage(key) {
@@ -340,15 +345,25 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     if (result.has("grant")) {
       const updates = pageObserverUpdates(page, game.users, selected, CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER);
       if (Object.keys(updates).length) await page.update(updates);
+      await queueSharing(page.parent.id);
     }
     const force = result.has("force");
     if (image && result.has("image")) {
-      const popout = new foundry.applications.apps.ImagePopout({ src:image, uuid:page.uuid, window:{title:page.name} });
-      return popout.shareImage({ image, title:page.name, uuid:page.uuid, users:selected });
+      const url = new URL(image);
+      const src = url.origin === new URL(document.baseURI).origin ? url.pathname + url.search + url.hash : image;
+      const popout = new foundry.applications.apps.ImagePopout({ src, uuid:page.uuid, window:{title:page.name} });
+      return popout.shareImage({ image:src, title:page.name, uuid:page.uuid, users:selected });
     }
-    const recipients = selected.filter(id => force || canRead(page, game.users.get(id)));
-    if (recipients.length) await foundry.documents.collections.Journal.show(page, { users:recipients, force });
-    else ui.notifications.warn(t("noPageAccess"));
+    const Journal = foundry.documents.collections.Journal;
+    const shared = [...game.journal].find(entry => {
+      const source = sharedSource(entry);
+      return source?.entryId === page.parent.id && source.pageId === page.id;
+    });
+    const viaSidebar = selected.filter(id => canRead(shared, game.users.get(id)));
+    const direct = selected.filter(id => !viaSidebar.includes(id) && (force || canRead(page, game.users.get(id))));
+    if (viaSidebar.length) await Journal.show(shared, { users:viaSidebar });
+    if (direct.length) await Journal.show(page, { users:direct, force });
+    if (!viaSidebar.length && !direct.length) ui.notifications.warn(t("noPageAccess"));
   }
 
   async openImage(key, element) {
@@ -471,6 +486,28 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 }
 
+// The active GM serializes writes. Player clients only consume the native journals.
+let sharing = Promise.resolve();
+function queueSharing(entryId) {
+  if (!game.user.isGM || (game.users.activeGM?.id ?? game.user.id) !== game.user.id) return Promise.resolve();
+  const ids = entryId ? [entryId] : [...new Set([...game.journal].map(entry => sharedSource(entry)?.entryId ?? entry.id))];
+  sharing = sharing.catch(() => {}).then(async () => {
+    for (const id of ids) {
+      try {
+        await reconcileSharedJournal({
+          journals:game.journal, users:game.users, entryId:id,
+          observer:CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER,
+          create:data => foundry.documents.JournalEntry.implementation.create(data)
+        });
+      } catch (error) {
+        console.error(ID, "Shared journal synchronization failed", id, error);
+        ui.notifications.warn(t("actionFailed"));
+      }
+    }
+  });
+  return sharing;
+}
+
 let workspace;
 function openWorkspace() {
   workspace ??= new JournalWorkspace();
@@ -484,13 +521,14 @@ async function openJournal(entry, pageId) {
   workspace.index ??= buildIndex(game.journal, game.user);
   const key = keyOf(entry.id, pageId);
   if (!workspace.row(key)) workspace.index = buildIndex(game.journal, game.user);
+  if (!workspace.row(key)) return false;
   await workspace.activate(key);
   return true;
 }
 
 const ArkhronSheet = journalSheet(NativeJournalSheet, {
   isEnabled: () => game.ready && game.settings.get(ID, "defaultReader"),
-  isWorldEntry: entry => !entry.pack && game.journal.get(entry.id) === entry,
+  isWorldEntry: entry => !entry.pack && !(game.user.isGM && sharedSource(entry)) && game.journal.get(entry.id) === entry,
   open: openJournal
 });
 
@@ -522,5 +560,14 @@ Hooks.once("ready", () => {
     };
   });
   for (const event of documentHooks) Hooks.on(event, () => workspace?.invalidate());
+  for (const event of ["createJournalEntry", "updateJournalEntry", "deleteJournalEntry"]) {
+    Hooks.on(event, entry => { if (!sharedSource(entry)) queueSharing(entry.id); });
+  }
+  for (const event of ["createJournalEntryPage", "updateJournalEntryPage", "deleteJournalEntryPage"]) {
+    Hooks.on(event, page => { if (page.parent && !sharedSource(page.parent)) queueSharing(page.parent.id); });
+  }
+  for (const event of ["createUser", "deleteUser"]) Hooks.on(event, () => queueSharing());
+  Hooks.on("updateUser", (_user, changes) => { if ("role" in changes) queueSharing(); });
+  queueSharing();
   ui.controls?.render({ reset: true });
 });
