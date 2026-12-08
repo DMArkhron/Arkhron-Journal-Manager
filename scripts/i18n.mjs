@@ -1,6 +1,12 @@
 export const LANGUAGES = { en:"English", "pt-BR":"Português (Brasil)", es:"Español", ru:"Русский", de:"Deutsch", fr:"Français", it:"Italiano" };
 const lines = {
-  movePage:["Move page","Mover página","Mover página","Переместить страницу","Seite verschieben","Déplacer la page","Sposta pagina"],
+  nativeEdit:["Edit in Foundry","Editar no Foundry","Editar en Foundry","Редактировать в Foundry","In Foundry bearbeiten","Modifier dans Foundry","Modifica in Foundry"],
+  ownership:["Configure Ownership","Configurar Propriedade","Configurar permisos","Настроить права","Berechtigungen konfigurieren","Configurer les permissions","Configura i permessi"],
+  pageActions:["Page actions","Ações da página","Acciones de página","Действия страницы","Seitenaktionen","Actions de la page","Azioni della pagina"],
+  movePageToFolder:["Move page to folder (new entry)","Mover página para pasta (novo registro)","Mover página a carpeta (nueva entrada)","Переместить страницу в папку (новая запись)","Seite in Ordner verschieben (neuer Eintrag)","Déplacer la page vers un dossier (nouvelle entrée)","Sposta pagina nella cartella (nuova voce)"],
+  moveJournalToFolder:["Move journal to folder","Mover registro para pasta","Mover diario a carpeta","Переместить журнал в папку","Journal in Ordner verschieben","Déplacer le journal vers un dossier","Sposta diario nella cartella"],
+  moveNewRecord:["New journal name","Nome do novo registro","Nombre del nuevo diario","Название нового журнала","Name des neuen Journals","Nom du nouveau journal","Nome del nuovo diario"],
+  movePage:["Move page to journal","Mover página para outro registro","Mover página","Переместить страницу","Seite verschieben","Déplacer la page","Sposta pagina"],
   moveDestination:["Destination journal","Jornal de destino","Diario de destino","Целевой журнал","Zieljournal","Journal de destination","Diario di destinazione"],
   noDestination:["Create a destination journal first.","Crie primeiro um jornal de destino.","Crea primero un diario de destino.","Сначала создайте целевой журнал.","Erstelle zuerst ein Zieljournal.","Créez d’abord un journal de destination.","Crea prima un diario di destinazione."],
   moveNotice:["Moving changes the page UUID. Existing links may need updating, and inherited permissions follow the destination.",

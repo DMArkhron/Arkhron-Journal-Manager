@@ -1,5 +1,7 @@
 import { escape, HANDOUT_TYPES, handoutLabels } from "./handouts.mjs";
 
+import { folderPath } from "./organizer.mjs";
+
 function collectForm(form) {
   if (!form.reportValidity()) return null;
   const editors = form.querySelectorAll("prose-mirror[name]");
@@ -91,12 +93,31 @@ export function audienceDialog(Dialog, t, title, users) {
     <label class="ajm-audience"><input type="checkbox" name="force"><span>${escape(t("showWithoutAccess"))}</span></label>`, t("show"), t("cancel"));
 }
 
-export function movePageDialog(Dialog, t, page, destinations) {
+export function movePageDialog(Dialog, t, page, destinations, selectedId) {
+  const groups = new Map();
+  for (const entry of destinations) {
+    const path = folderPath(entry.folder) || t("unfiled");
+    if (!groups.has(path)) groups.set(path, []);
+    groups.get(path).push(entry);
+  }
   return form(Dialog, t("movePage"), `
     <p class="ajm-dialog-context">${escape(page.name)}</p>
     <label>${escape(t("moveDestination"))}<select name="destination" required autofocus>
       <option value=""></option>
-      ${destinations.map(entry => `<option value="${escape(entry.id)}">${escape(entry.folder ? entry.folder.name + " / " + entry.name : entry.name)}</option>`).join("")}
+      ${[...groups].map(([path, entries]) => `<optgroup label="${escape(path)}">${entries.map(entry =>
+        `<option value="${escape(entry.id)}" ${entry.id === selectedId ? "selected" : ""}>${escape(entry.name)}</option>`).join("")}</optgroup>`).join("")}
     </select></label>
     <p>${escape(t("moveNotice"))}</p>`, t("movePage"), t("cancel"));
+}
+
+export function moveFolderDialog(Dialog, t, document, folders, newRecord = false) {
+  const currentFolder = newRecord ? "" : document.folder?.id ?? "";
+  return form(Dialog, t(newRecord ? "movePageToFolder" : "moveJournalToFolder"), `
+    <p class="ajm-dialog-context">${escape(document.name)}</p>
+    ${newRecord ? `<label>${escape(t("moveNewRecord"))}<input name="name" required maxlength="120" value="${escape(document.name)}"></label>` : ""}
+    <label>${escape(t("folder"))}<select name="folder">
+      <option value="">${escape(t("unfiled"))}</option>
+      ${folders.map(folder => `<option value="${escape(folder.id)}" ${folder.id === currentFolder ? "selected" : ""}>${escape(folderPath(folder))}</option>`).join("")}
+    </select></label>
+    ${newRecord ? `<p>${escape(t("moveNotice"))}</p>` : ""}`, t("save"), t("cancel"));
 }

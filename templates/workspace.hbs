@@ -10,7 +10,7 @@
   <nav class="ajm-tabs" aria-label="{{ajmT "tabs"}}">
     {{#each tabs}}
       <span class="ajm-tab {{#if active}}active{{/if}}">
-        <button type="button" aria-pressed="{{active}}" data-action-key="open" data-key="{{key}}" title="{{entry}}"><i class="fa-solid {{icon}}" aria-hidden="true"></i> {{#if page}}{{page}}{{else}}{{entry}}{{/if}}</button>
+        <button type="button" aria-pressed="{{active}}" data-action-key="open" data-key="{{key}}" data-ajm-context title="{{entry}}"><i class="fa-solid {{icon}}" aria-hidden="true"></i> {{#if page}}{{page}}{{else}}{{entry}}{{/if}}</button>
         <button type="button" data-action-key="close" data-key="{{key}}" aria-label="{{ajmT "close"}}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </span>
     {{/each}}
@@ -31,7 +31,7 @@
       <h2>{{listTitle}}</h2>
       <ul>
         {{#each rows}}<li>
-          <button type="button" class="ajm-result" data-action-key="open" data-key="{{key}}">
+          <button type="button" class="ajm-result" data-action-key="open" data-key="{{key}}" data-ajm-context {{#unless pageId}}data-ajm-entry-drop{{/unless}}>
             <i class="fa-solid {{icon}} ajm-result-icon" aria-hidden="true"></i>
             <span class="ajm-result-text"><strong>{{#if page}}{{page}}{{else}}{{entry}}{{/if}}</strong>
               {{#if page}}<small>{{entry}}{{#if folder}} · {{folder}}{{/if}}</small>
@@ -107,8 +107,10 @@
       </div>{{/with}}
     </section>
     {{#if current}}<aside class="ajm-page-list" aria-label="{{ajmT "pages"}}">
-      <header><button type="button" class="ajm-journal-heading" data-action-key="open" data-key="{{entryKey}}">{{current.entry}}</button>{{#if canAdd}}<button type="button" data-action-key="add" data-key="{{current.key}}" title="{{ajmT "addPage"}}" aria-label="{{ajmT "addPage"}}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>{{/if}}</header>
-      <ol>{{#each pages}}<li><button type="button" data-action-key="page" data-key="{{key}}" {{#if draggable}}draggable="true"{{/if}} {{#if active}}aria-current="page"{{/if}}><i class="fa-solid {{icon}}" aria-hidden="true"></i><span>{{page}}</span></button></li>{{/each}}</ol>
+      <header><button type="button" class="ajm-journal-heading" data-ajm-context data-action-key="open" data-key="{{entryKey}}">{{current.entry}}</button>{{#if canAdd}}<button type="button" data-action-key="add" data-key="{{current.key}}" title="{{ajmT "addPage"}}" aria-label="{{ajmT "addPage"}}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>{{/if}}</header>
+      <ol>{{#each pages}}<li><button type="button" data-action-key="page" data-key="{{key}}" data-ajm-context {{#if draggable}}draggable="true"{{/if}} {{#if active}}aria-current="page"{{/if}}><i class="fa-solid {{icon}}" aria-hidden="true"></i><span>{{page}}</span></button>
+        <button type="button" class="ajm-row-menu" data-ajm-menu data-key="{{key}}" title="{{ajmT "pageActions"}}" aria-label="{{ajmT "pageActions"}}"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></button>
+      </li>{{/each}}</ol>
     </aside>{{/if}}
   </div>
 </div>

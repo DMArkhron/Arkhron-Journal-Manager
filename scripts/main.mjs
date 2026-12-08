@@ -3,7 +3,9 @@ import { LANGUAGES, translate } from "./i18n.mjs";
 import { formatText, mediaUrl, pageContent } from "./reader.mjs";
 import { journalSheet } from "./sheet.mjs";
 import { escape, handoutPage, readHandout, createJournalHandout, transferJournalPage, eligibleRecipients, selectedRecipients } from "./handouts.mjs";
-import { audienceDialog, handoutDialog, movePageDialog } from "./dialogs.mjs";
+import { audienceDialog, handoutDialog, movePageDialog, moveFolderDialog } from "./dialogs.mjs";
+
+import { bindJournalMenu, bindPageDrag, folderPath, pageOrderUpdates } from "./organizer.mjs";
 
 const ID = "arkhron-journal-manager";
 const HUB = "arkhron-hub";
@@ -49,7 +51,11 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   row(key) { return this.index?.find(row => row.key === key); }
-  valid(key) { return resolveTarget(game.journal, this.row(key), game.user); }
+  valid(key) {
+    if (typeof key !== "string" || !key.includes(":")) return null;
+    const [entryId, pageId] = key.split(":");
+    return resolveTarget(game.journal, { entryId, pageId }, game.user);
+  }
 
   _prepareContext() {
     this.index ??= buildIndex(game.journal, game.user);
@@ -189,31 +195,99 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     const source = this.valid(sourceKey);
     const target = this.valid(targetKey);
     if (!source?.page || !target?.page || source.entry !== target.entry || source.page === target.page) return;
-    const siblings = [...source.entry.pages].filter(page => page !== source.page);
-    await source.page.sortRelative({ sortOptions:{ siblings, target:target.page, sortBefore } });
+    const updates = pageOrderUpdates(source.entry.pages, source.page.id, target.page.id, sortBefore);
+    if (!updates.length) return;
+    await source.entry.updateEmbeddedDocuments("JournalEntryPage", updates);
     this.index = null;
     await this.render();
   }
 
-  async movePage(key) {
+  journalFolders() {
+    return (game.folders?.filter(folder => folder.type === "JournalEntry") ?? [])
+      .sort((a, b) => folderPath(a).localeCompare(folderPath(b)));
+  }
+
+  async movePage(key, { destinationKey, newRecord = false } = {}) {
     const source = this.valid(key);
     if (!game.user.isGM || !source?.page) return;
-    const destinations = [...game.journal].filter(entry => entry !== source.entry)
-      .sort((a, b) => (a.folder?.name ?? "").localeCompare(b.folder?.name ?? "") || a.name.localeCompare(b.name));
-    if (!destinations.length) { ui.notifications.warn(t("noDestination")); return; }
-    const result = await movePageDialog(DialogV2, t, source.page, destinations);
-    const destination = result && game.journal.get(result.get("destination"));
-    const current = this.valid(key);
-    if (!game.user.isGM || !destination || !destinations.some(entry => entry.id === destination.id) ||
-      current?.page !== source.page) return;
-    const moved = await transferJournalPage(source.entry, source.page, destination);
+    const journals = [...game.journal].filter(entry => entry !== source.entry)
+      .sort((a, b) => folderPath(a.folder).localeCompare(folderPath(b.folder)) || a.name.localeCompare(b.name));
+    if (!newRecord && !journals.length) { ui.notifications.warn(t("noDestination")); return; }
+
+    const result = newRecord ? await moveFolderDialog(DialogV2, t, source.page, this.journalFolders(), true) :
+      await movePageDialog(DialogV2, t, source.page, journals, this.valid(destinationKey)?.entry.id);
+    if (!result || !game.user.isGM || this.valid(key)?.page !== source.page) return;
+    let destination;
+    if (newRecord) {
+      const folder = result.get("folder");
+      if (folder && !this.journalFolders().some(item => item.id === folder)) return;
+      const name = String(result.get("name") ?? "").trim();
+      if (!name) return;
+      destination = await foundry.documents.JournalEntry.implementation.create({
+        name, folder:folder || null, ownership:{ default:0 }
+      });
+    } else {
+      destination = game.journal.get(result.get("destination"));
+      if (!destination || destination === source.entry || !journals.some(entry => entry.id === destination.id)) return;
+    }
+    if (!destination) return;
+    let moved;
+    try {
+      moved = await transferJournalPage(source.entry, source.page, destination);
+    } catch (error) {
+      if (newRecord && !destination.pages.size) await destination.delete();
+      throw error;
+    }
     const next = keyOf(destination.id, moved.id);
     for (const list of ["tabs", "favorites", "recent"]) {
       this.state[list] = [...new Set(this.state[list].map(saved => saved === key ? next : saved))];
     }
     this.index = null;
-    this.persist();
     await this.openCreated(destination, moved);
+  }
+
+  async moveJournal(key) {
+    const target = this.valid(key);
+    if (!game.user.isGM || !target || target.page) return;
+    const result = await moveFolderDialog(DialogV2, t, target.entry, this.journalFolders());
+    if (!result || !game.user.isGM || this.valid(key)?.entry !== target.entry) return;
+    const folder = result.get("folder");
+    if (folder && !this.journalFolders().some(item => item.id === folder)) return;
+    if ((folder || null) !== (target.entry.folder?.id ?? null)) await target.entry.update({ folder:folder || null });
+    this.index = null;
+    await this.render();
+  }
+
+  contextActions(key) {
+    const target = this.valid(key);
+    if (!target) return [];
+    const doc = target.page ?? target.entry;
+    const native = label => game.i18n.localize(label);
+    const actions = [];
+    const add = (label, icon, callback, edit = false, gm = false) => actions.push({
+      label, icon, callback:() => this.runDialog(() => {
+        const current = this.valid(key);
+        if (!current || (current.page ?? current.entry) !== doc || (edit && !mayEdit(doc)) || (gm && !game.user.isGM)) return;
+        return callback();
+      })
+    });
+    add(t("native"), "fa-arrow-up-right-from-square", () => this.openNative(key));
+    if (mayEdit(doc)) {
+      if (target.page) add(t("nativeEdit"), "fa-pen", () => doc.sheet.render(doc.sheet.isV2 === false ? true : { force:true }), true);
+      add(t("ownership"), "fa-users", () => new foundry.applications.apps.DocumentOwnershipConfig({ document:doc }).render({ force:true }), true);
+      add(native("DELETE"), "fa-trash", () => this.deleteHandout(key), true);
+    }
+    if (game.user.isGM) {
+      if (target.page) {
+        add(t("movePage"), "fa-file-export", () => this.movePage(key), true, true);
+        add(t("movePageToFolder"), "fa-folder-plus", () => this.movePage(key, { newRecord:true }), true, true);
+      } else {
+        add(t("moveJournalToFolder"), "fa-folder-open", () => this.moveJournal(key), true, true);
+        add(native("SIDEBAR.Import"), "fa-file-import", () => doc.importFromJSONDialog(), true, true);
+        add(native("SIDEBAR.Export"), "fa-file-export", () => doc.exportToJSON(), true, true);
+      }
+    }
+    return actions;
   }
 
   async deleteHandout(key) {
@@ -281,70 +355,11 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
   _onRender(context, options) {
     super._onRender(context, options);
     const root = this.element.querySelector(".ajm");
-    const actions = [
-      ["EDIT", "fa-pen", target => target.page ? this.editHandout(keyOf(target.entry.id, target.page.id)) : this.openNative(keyOf(target.entry.id))],
-      [escape(t("native")), "fa-arrow-up-right-from-square", target => this.openNative(keyOf(target.entry.id, target.page?.id))],
-      [escape(t("movePage")), "fa-folder-open", target => this.movePage(keyOf(target.entry.id, target.page.id)), "move"],
-      ["OWNERSHIP.Configure", "fa-users", target => new foundry.applications.apps.DocumentOwnershipConfig({ document:target.page ?? target.entry }).render({force:true})],
-      ["SIDEBAR.Import", "fa-file-import", target => target.entry.importFromJSONDialog(), true],
-      ["SIDEBAR.Export", "fa-file-export", target => target.entry.exportToJSON(), true],
-      ["DELETE", "fa-trash", target => this.deleteHandout(keyOf(target.entry.id, target.page?.id))]
-    ];
-    new foundry.applications.ux.ContextMenu(root, ".ajm-result[data-key], .ajm-page-list button[data-action-key=page], .ajm-journal-heading[data-key]", actions.map(
-      ([name, icon, action, journalOnly]) => ({
-        name, icon:`<i class="fa-solid ${icon}"></i>`,
-        condition:element => {
-          const target = this.valid(element.dataset.key);
-          return mayEdit(target?.page ?? target?.entry) && (journalOnly === "move" ? Boolean(target.page && game.user.isGM) : !journalOnly || (!target.page && game.user.isGM));
-        },
-        callback:element => this.runDialog(() => {
-          const target = this.valid(element.dataset.key);
-          if (mayEdit(target?.page ?? target?.entry) && (journalOnly === "move" ? Boolean(target.page && game.user.isGM) : !journalOnly || (!target.page && game.user.isGM))) return action(target);
-        })
-      })
-    ), { fixed:true });
-    const pages = root.querySelector(".ajm-page-list");
-    if (pages && game.user.isGM) {
-      const pageButton = event => event.target.closest("button[data-action-key=page]");
-      let dragged = null;
-      let marker = null;
-      const mark = (button, before) => {
-        if (marker) delete marker.dataset.dropEdge;
-        marker = button;
-        if (marker) marker.dataset.dropEdge = before ? "before" : "after";
-      };
-      const before = (event, button) => {
-        const box = button.getBoundingClientRect();
-        return event.clientY < box.top + box.height / 2;
-      };
-      pages.addEventListener("dragstart", event => {
-        const button = pageButton(event);
-        if (!button?.draggable || !event.dataTransfer) return;
-        dragged = button;
-        event.dataTransfer.setData("text/plain", button.dataset.key);
-        event.dataTransfer.effectAllowed = "move";
-      });
-      pages.addEventListener("dragover", event => {
-        const button = pageButton(event);
-        if (!dragged || !button || button === dragged) { mark(null); return; }
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
-        mark(button, before(event, button));
-      });
-      pages.addEventListener("dragleave", event => {
-        if (!pages.contains(event.relatedTarget)) mark(null);
-      });
-      pages.addEventListener("dragend", () => { dragged = null; mark(null); });
-      pages.addEventListener("drop", event => {
-        const button = pageButton(event);
-        if (!dragged || !button || button === dragged) return;
-        event.preventDefault();
-        const source = dragged.dataset.key;
-        dragged = null;
-        mark(null);
-        this.runDialog(() => this.reorderPage(source, button.dataset.key, before(event, button)));
-      });
-    }
+    bindJournalMenu(root, key => this.contextActions(key));
+    if (game.user.isGM) bindPageDrag(root, {
+      reorder:(source, target, before) => this.runDialog(() => this.reorderPage(source, target, before)),
+      transfer:(source, target) => this.runDialog(() => this.movePage(source, { destinationKey:target }))
+    });
     const video = root.querySelector("video[data-ajm-timestamp]");
     video?.addEventListener("loadedmetadata", () => {
       const volume = Number(video.dataset.ajmVolume);
