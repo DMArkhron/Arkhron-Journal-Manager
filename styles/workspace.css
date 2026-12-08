@@ -191,3 +191,23 @@
 
 .ajm-dialog prose-mirror { display:block; min-height:9rem; width:100%; min-width:0; }
 .ajm-dialog prose-mirror .editor-content { min-height:6rem; }
+
+.ajm-handout-dialog { background:#202020; }
+.ajm-handout-dialog .ajm-dialog-model,
+.ajm-handout-fields { display:grid; gap:10px; padding:12px; background:#272727; border:1px solid #4b4b4b; border-radius:8px; }
+.ajm-handout-dialog .ajm-layout-options { grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr)); }
+.ajm-handout-dialog .ajm-writing-area { display:grid; gap:6px; min-width:0; }
+.ajm-handout-dialog details .ajm-writing-area { margin-top:8px; }
+.ajm-handout-dialog .ajm-writing-area :is(prose-mirror, .editor) {
+  display:flex; flex-direction:column; position:relative; min-height:0; height:auto; overflow:visible;
+}
+.ajm-handout-dialog .ajm-writing-area :is(.editor-content, .ProseMirror) {
+  position:relative; inset:auto; height:auto; max-height:none; pointer-events:auto; user-select:text;
+}
+.ajm-handout-dialog .ajm-writing-area .ProseMirror,
+.ajm-handout-dialog .ajm-writing-area textarea {
+  box-sizing:border-box; min-height:clamp(120px,24vh,260px); padding:12px; margin:0;
+  color:#eee; background:#181818; border:1px solid #5a5a5a; border-radius:6px; cursor:text;
+}
+.ajm-handout-dialog .ajm-writing-area .ProseMirror:focus { outline:2px solid #bcbcbc; outline-offset:-2px; }
+.ajm-handout-dialog .dialog-buttons { position:sticky; bottom:0; z-index:1; background:#202020; }

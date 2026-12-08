@@ -3,7 +3,7 @@ import { escape, HANDOUT_TYPES, handoutLabels } from "./handouts.mjs";
 function collectForm(form) {
   if (!form.reportValidity()) return null;
   const editors = form.querySelectorAll("prose-mirror[name]");
-  for (const editor of editors) editor.save?.();
+  for (const editor of editors) if (editor.isDirty?.()) editor.save();
   const data = new FormData(form);
   for (const editor of editors) if (typeof editor.value === "string") data.set(editor.name, editor.value);
   for (const picker of form.querySelectorAll("file-picker[name]")) {
@@ -13,9 +13,9 @@ function collectForm(form) {
   return data;
 }
 
-function form(Dialog, title, content, action, cancel) {
+function form(Dialog, title, content, action, cancel, handout = false) {
   return Dialog.wait({
-    window:{ title }, classes:["ajm-dialog"], position:{ width:570 },
+    window:{ title }, classes:handout ? ["ajm-dialog", "ajm-handout-dialog"] : ["ajm-dialog"], position:{ width:handout ? 720 : 570 },
     content:`<div class="ajm-dialog-body">${content}</div>`,
     buttons:[
       { action:"accept", label:action, default:true, callback:(_event,button) => collectForm(button.form) },
@@ -35,8 +35,14 @@ export function handoutDialog(Dialog, t, entry, folders, icons, { fields = {}, e
       ${folders.map(folder=>`<option value="${escape(folder.id)}">${escape(folder.name)}</option>`).join("")}</select></label>`;
   const labels = key => HANDOUT_TYPES.map(type =>
     `<span class="ajm-model-label ajm-model-${type}">${escape(t(handoutLabels[type][key]))}</span>`).join("");
-  const editor = key => `<prose-mirror name="${key}" value="${escape(fields[key])}"></prose-mirror>`;
-  const privateNotes = allowSecret ? `<label><span><i class="fa-solid fa-lock" aria-hidden="true"></i> ${escape(t("privateNotes"))}</span>${editor("secret")}</label>` : "";
+  const editor = key => {
+    const renderEditor = globalThis.foundry?.applications?.handlebars?.editor;
+    if (!renderEditor) return `<textarea name="${key}" rows="7">${escape(fields[key])}</textarea>`;
+    return renderEditor(fields[key] ?? "", {
+      target:key, engine:"prosemirror", button:false, editable:true, collaborate:false
+    }).toString();
+  };
+  const privateNotes = allowSecret ? `<div class="ajm-writing-area">${editor("secret")}</div>` : "";
   return form(Dialog, t(editing ? "edit" : entry ? "addPage" : "newHandout"), `
     <input type="hidden" name="rich" value="true">
     <section class="ajm-dialog-model" aria-label="${escape(t("layout"))}">
@@ -45,6 +51,7 @@ export function handoutDialog(Dialog, t, entry, folders, icons, { fields = {}, e
       ${editing ? "" : `<span class="ajm-field-label">${escape(t("profiles"))}</span>
         <div class="ajm-layout-options" role="group">${cards(profiles)}</div>`}
     </section>
+    <section class="ajm-handout-fields">
     <div class="ajm-dialog-fields">
       <label>${escape(t("name"))}<input name="name" value="${escape(fields.name)}" required maxlength="120"></label>
       <label class="ajm-profile-field"><span>${labels("subtitle")}</span><input name="subtitle" value="${escape(fields.subtitle)}" maxlength="160"></label>
@@ -57,10 +64,16 @@ export function handoutDialog(Dialog, t, entry, folders, icons, { fields = {}, e
     <label class="ajm-video-field">${escape(t("video"))}<file-picker type="video" name="video"></file-picker></label>
     <label class="ajm-pdf-field">PDF<file-picker type="any" name="pdf"></file-picker></label>
     <label class="ajm-caption-field">${escape(t("caption"))}<input name="caption"></label>
-    <label class="ajm-description-field">${escape(t("description"))}${editor("description")}</label>
-    <label class="ajm-profile-field"><span>${labels("notes")}</span>${editor("notes")}</label>
+    ${destination}
+    </section>
+    <section class="ajm-writing-area ajm-description-field" aria-label="${escape(t("description"))}">
+      <strong>${escape(t("description"))}</strong>${editor("description")}
+    </section>
+    <details class="ajm-profile-field">
+      <summary>${labels("notes")}</summary><div class="ajm-writing-area">${editor("notes")}</div>
+    </details>
     ${privateNotes ? `<details class="ajm-profile-field" ${fields.secret ? "open" : ""}><summary>${escape(t("privateNotes"))}</summary>${privateNotes}</details>` : ""}
-    ${destination}`, t(editing ? "save" : "create"), t("cancel"));
+    `, t(editing ? "save" : "create"), t("cancel"), true);
 }
 
 export function audienceDialog(Dialog, t, title, users) {

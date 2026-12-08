@@ -26,3 +26,31 @@ test("handout saves the live Foundry picker path even when FormData omits it or 
   assert.equal((await submit({ value:replacement }, image)).get("image"), replacement);
   assert.equal((await submit({ value:"" }, image)).get("image"), "");
 });
+
+test("the handout mounts editable Foundry editors and submits live formatting", async t => {
+  const calls = [];
+  const config = t.mock.method({ editor() {} }, "editor", (value, options) => {
+    calls.push({ value, ...options });
+    return '<prose-mirror name="' + options.target + '"></prose-mirror>';
+  });
+  t.mock.method(globalThis, "FormData", function () { return new Map(); });
+  const previous = globalThis.foundry;
+  globalThis.foundry = { applications:{ handlebars:{ editor:config } } };
+  try {
+    const active = { name:"description", value:"<p>Old</p>", isDirty:() => true,
+      save() { this.value = "<p><strong>Edited</strong></p>"; } };
+    const result = await handoutDialog({ wait(dialog) {
+      assert.match(dialog.content, /<section class="ajm-writing-area ajm-description-field"/);
+      return dialog.buttons[0].callback(null, { form:{
+        reportValidity:() => true,
+        querySelectorAll:selector => selector.startsWith("prose-mirror") ? [active] : []
+      } });
+    } }, key => key, null, [], {}, { fields:{ description:"<p>Old</p>" } });
+    assert.deepEqual(calls[0], { value:"<p>Old</p>", target:"description", engine:"prosemirror",
+      button:false, editable:true, collaborate:false });
+    assert.equal(result.get("description"), "<p><strong>Edited</strong></p>");
+  } finally {
+    if (previous === undefined) delete globalThis.foundry;
+    else globalThis.foundry = previous;
+  }
+});
