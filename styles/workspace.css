@@ -211,3 +211,8 @@
 }
 .ajm-handout-dialog .ajm-writing-area .ProseMirror:focus { outline:2px solid #bcbcbc; outline-offset:-2px; }
 .ajm-handout-dialog .dialog-buttons { position:sticky; bottom:0; z-index:1; background:#202020; }
+
+.ajm-page-list button.ajm-journal-heading { background:transparent; border-color:transparent; text-align:start; font-weight:700; }
+.ajm-page-list button[draggable="true"] { cursor:grab; }
+.ajm-page-list button[data-drop-edge="before"] { box-shadow:inset 0 2px #e4e4e4; }
+.ajm-page-list button[data-drop-edge="after"] { box-shadow:inset 0 -2px #e4e4e4; }

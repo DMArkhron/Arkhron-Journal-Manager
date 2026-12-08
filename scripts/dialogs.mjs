@@ -90,3 +90,13 @@ export function audienceDialog(Dialog, t, title, users) {
     <fieldset><legend>${escape(t("audience"))}</legend>${options}</fieldset>
     <label class="ajm-audience"><input type="checkbox" name="force"><span>${escape(t("showWithoutAccess"))}</span></label>`, t("show"), t("cancel"));
 }
+
+export function movePageDialog(Dialog, t, page, destinations) {
+  return form(Dialog, t("movePage"), `
+    <p class="ajm-dialog-context">${escape(page.name)}</p>
+    <label>${escape(t("moveDestination"))}<select name="destination" required autofocus>
+      <option value=""></option>
+      ${destinations.map(entry => `<option value="${escape(entry.id)}">${escape(entry.folder ? entry.folder.name + " / " + entry.name : entry.name)}</option>`).join("")}
+    </select></label>
+    <p>${escape(t("moveNotice"))}</p>`, t("movePage"), t("cancel"));
+}

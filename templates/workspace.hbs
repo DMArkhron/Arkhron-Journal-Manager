@@ -107,8 +107,8 @@
       </div>{{/with}}
     </section>
     {{#if current}}<aside class="ajm-page-list" aria-label="{{ajmT "pages"}}">
-      <header><strong>{{current.entry}}</strong>{{#if canAdd}}<button type="button" data-action-key="add" data-key="{{current.key}}" title="{{ajmT "addPage"}}" aria-label="{{ajmT "addPage"}}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>{{/if}}</header>
-      <ol>{{#each pages}}<li><button type="button" data-action-key="page" data-key="{{key}}" {{#if active}}aria-current="page"{{/if}}><i class="fa-solid {{icon}}" aria-hidden="true"></i><span>{{page}}</span></button></li>{{/each}}</ol>
+      <header><button type="button" class="ajm-journal-heading" data-action-key="open" data-key="{{entryKey}}">{{current.entry}}</button>{{#if canAdd}}<button type="button" data-action-key="add" data-key="{{current.key}}" title="{{ajmT "addPage"}}" aria-label="{{ajmT "addPage"}}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>{{/if}}</header>
+      <ol>{{#each pages}}<li><button type="button" data-action-key="page" data-key="{{key}}" {{#if draggable}}draggable="true"{{/if}} {{#if active}}aria-current="page"{{/if}}><i class="fa-solid {{icon}}" aria-hidden="true"></i><span>{{page}}</span></button></li>{{/each}}</ol>
     </aside>{{/if}}
   </div>
 </div>

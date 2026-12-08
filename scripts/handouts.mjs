@@ -121,3 +121,24 @@ export function selectedRecipients(users, selected) {
   const available = new Set(eligibleRecipients(users).map(user => user.id));
   return [...new Set(selected)].filter(id => available.has(id));
 }
+
+export async function transferJournalPage(source, page, destination) {
+  const data = page.toObject();
+  // Category IDs belong to the original journal.
+  delete data._id;
+  delete data._stats;
+  delete data.category;
+  data.sort = [...destination.pages].reduce((max, sibling) => Math.max(max, sibling.sort ?? 0), 0) + 100000;
+  const [created] = await destination.createEmbeddedDocuments("JournalEntryPage", [data]);
+  if (!created) throw new Error("Could not create the page in the destination.");
+  try {
+    await source.deleteEmbeddedDocuments("JournalEntryPage", [page.id]);
+    if (source.pages.get(page.id)) throw new Error("The original page was not removed.");
+  } catch (error) {
+    // Keep the new page if the original was removed before a post-delete error.
+    if (!source.pages.get(page.id)) return created;
+    await destination.deleteEmbeddedDocuments("JournalEntryPage", [created.id]);
+    throw error;
+  }
+  return created;
+}

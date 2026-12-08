@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createJournalHandout, handoutPage, selectedRecipients } from "../scripts/handouts.mjs";
+import { createJournalHandout, transferJournalPage, handoutPage, selectedRecipients } from "../scripts/handouts.mjs";
 
 const options = { base:"https://example.test/game", route:path=>"/"+path };
 test("NPC and location templates use native text pages and keep image, prose and secret notes together", () => {
@@ -72,4 +72,33 @@ test("Foundry editor HTML retains formatting and the GM secret wrapper", () => {
   assert.match(page.text.content, /<strong>Bold<\/strong>/);
   assert.match(page.text.content, /<ul><li>Detail<\/li><\/ul>/);
   assert.match(page.text.content, /<section class="secret"><h2>privateNotes<\/h2><p>Private<\/p>/);
+});
+
+test("moving a page preserves its data and keeps the source if deletion fails", async () => {
+  const page = { id:"nara", toObject:() => ({ _id:"nara", category:"source-category",
+    name:"Nara Sato", type:"text", text:{ content:"<p>Details</p>" }, ownership:{default:0}, flags:{test:{enabled:true}} }) };
+  const pages = new Map([[page.id, page]]);
+  const source = { pages, async deleteEmbeddedDocuments(type, [id]) {
+    assert.equal(type, "JournalEntryPage");
+    pages.delete(id);
+  } };
+  const created = { id:"new-nara" };
+  let rolledBack = false;
+  const destination = { pages:[{sort:200000}], async createEmbeddedDocuments(type, [data]) {
+    assert.equal(type, "JournalEntryPage");
+    assert.deepEqual(data, { name:"Nara Sato", type:"text", text:{content:"<p>Details</p>"},
+      ownership:{default:0}, flags:{test:{enabled:true}}, sort:300000 });
+    return [created];
+  }, async deleteEmbeddedDocuments(type, [id]) {
+    assert.equal(type, "JournalEntryPage");
+    assert.equal(id, created.id);
+    rolledBack = true;
+  } };
+  assert.equal(await transferJournalPage(source, page, destination), created);
+  assert.equal(pages.has(page.id), false);
+  pages.set(page.id, page);
+  source.deleteEmbeddedDocuments = async () => { throw new Error("Denied"); };
+  await assert.rejects(transferJournalPage(source, page, destination), /Denied/);
+  assert.equal(pages.has(page.id), true);
+  assert.equal(rolledBack, true);
 });

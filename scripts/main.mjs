@@ -2,8 +2,8 @@ import { buildIndex, search, normalizeWorkspace, resolveTarget, PAGE_TYPES, LAYO
 import { LANGUAGES, translate } from "./i18n.mjs";
 import { formatText, mediaUrl, pageContent } from "./reader.mjs";
 import { journalSheet } from "./sheet.mjs";
-import { escape, handoutPage, readHandout, createJournalHandout, eligibleRecipients, selectedRecipients } from "./handouts.mjs";
-import { audienceDialog, handoutDialog } from "./dialogs.mjs";
+import { escape, handoutPage, readHandout, createJournalHandout, transferJournalPage, eligibleRecipients, selectedRecipients } from "./handouts.mjs";
+import { audienceDialog, handoutDialog, movePageDialog } from "./dialogs.mjs";
 
 const ID = "arkhron-journal-manager";
 const HUB = "arkhron-hub";
@@ -72,7 +72,7 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     const rows = this.query.trim() ? search(filterRows(visible, criteria), this.query) : browse;
     const entryPages = current ? visible.filter(row => row.entryId === current.entryId && row.pageId) : [];
     const reading = current?.pageId ? current : entryPages[0];
-    const pages = entryPages.map(row => ({ ...withIcon(row), active: row.key === reading?.key }));
+    const pages = entryPages.map(row => ({ ...withIcon(row), active: row.key === reading?.key, draggable:game.user.isGM }));
     const target = resolveTarget(game.journal, reading ?? current, game.user);
     const urls = urlOptions();
     const profile = readHandout(target?.page);
@@ -97,7 +97,7 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
         .map(([value,label]) => ({ value, label, selected:value===this.folder })),
       panels: ["library","favorites","recent"].map(key => ({ key, title: t(key), active: key === this.panel && !this.query.trim() })),
       tabs: this.state.tabs.map(key => indexed.get(key)).filter(Boolean).map(row => ({ ...withIcon(row), active: row.key === current?.key })),
-      pages, current, bookmarked: current && this.state.favorites.includes(current.key),
+      pages, current, entryKey:current && keyOf(current.entryId), bookmarked: current && this.state.favorites.includes(current.key),
       reading, nativeKey: reading?.key ?? current?.key,
       content: pageContent(profilePage || target?.page, {
         isGM: game.user.isGM, ...urls
@@ -184,6 +184,38 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     await this.render();
   }
 
+  async reorderPage(sourceKey, targetKey, sortBefore) {
+    if (!game.user.isGM) return;
+    const source = this.valid(sourceKey);
+    const target = this.valid(targetKey);
+    if (!source?.page || !target?.page || source.entry !== target.entry || source.page === target.page) return;
+    const siblings = [...source.entry.pages].filter(page => page !== source.page);
+    await source.page.sortRelative({ sortOptions:{ siblings, target:target.page, sortBefore } });
+    this.index = null;
+    await this.render();
+  }
+
+  async movePage(key) {
+    const source = this.valid(key);
+    if (!game.user.isGM || !source?.page) return;
+    const destinations = [...game.journal].filter(entry => entry !== source.entry)
+      .sort((a, b) => (a.folder?.name ?? "").localeCompare(b.folder?.name ?? "") || a.name.localeCompare(b.name));
+    if (!destinations.length) { ui.notifications.warn(t("noDestination")); return; }
+    const result = await movePageDialog(DialogV2, t, source.page, destinations);
+    const destination = result && game.journal.get(result.get("destination"));
+    const current = this.valid(key);
+    if (!game.user.isGM || !destination || !destinations.some(entry => entry.id === destination.id) ||
+      current?.page !== source.page) return;
+    const moved = await transferJournalPage(source.entry, source.page, destination);
+    const next = keyOf(destination.id, moved.id);
+    for (const list of ["tabs", "favorites", "recent"]) {
+      this.state[list] = [...new Set(this.state[list].map(saved => saved === key ? next : saved))];
+    }
+    this.index = null;
+    this.persist();
+    await this.openCreated(destination, moved);
+  }
+
   async deleteHandout(key) {
     const target = this.valid(key);
     if (!target || !mayEdit(target.page ?? target.entry)) return;
@@ -251,24 +283,68 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     const root = this.element.querySelector(".ajm");
     const actions = [
       ["EDIT", "fa-pen", target => target.page ? this.editHandout(keyOf(target.entry.id, target.page.id)) : this.openNative(keyOf(target.entry.id))],
+      [escape(t("native")), "fa-arrow-up-right-from-square", target => this.openNative(keyOf(target.entry.id, target.page?.id))],
+      [escape(t("movePage")), "fa-folder-open", target => this.movePage(keyOf(target.entry.id, target.page.id)), "move"],
       ["OWNERSHIP.Configure", "fa-users", target => new foundry.applications.apps.DocumentOwnershipConfig({ document:target.page ?? target.entry }).render({force:true})],
       ["SIDEBAR.Import", "fa-file-import", target => target.entry.importFromJSONDialog(), true],
       ["SIDEBAR.Export", "fa-file-export", target => target.entry.exportToJSON(), true],
       ["DELETE", "fa-trash", target => this.deleteHandout(keyOf(target.entry.id, target.page?.id))]
     ];
-    new foundry.applications.ux.ContextMenu(root, ".ajm-result[data-key], .ajm-page-list button[data-action-key=page]", actions.map(
+    new foundry.applications.ux.ContextMenu(root, ".ajm-result[data-key], .ajm-page-list button[data-action-key=page], .ajm-journal-heading[data-key]", actions.map(
       ([name, icon, action, journalOnly]) => ({
         name, icon:`<i class="fa-solid ${icon}"></i>`,
         condition:element => {
           const target = this.valid(element.dataset.key);
-          return mayEdit(target?.page ?? target?.entry) && (!journalOnly || (!target.page && game.user.isGM));
+          return mayEdit(target?.page ?? target?.entry) && (journalOnly === "move" ? Boolean(target.page && game.user.isGM) : !journalOnly || (!target.page && game.user.isGM));
         },
         callback:element => this.runDialog(() => {
           const target = this.valid(element.dataset.key);
-          if (mayEdit(target?.page ?? target?.entry) && (!journalOnly || (!target.page && game.user.isGM))) return action(target);
+          if (mayEdit(target?.page ?? target?.entry) && (journalOnly === "move" ? Boolean(target.page && game.user.isGM) : !journalOnly || (!target.page && game.user.isGM))) return action(target);
         })
       })
     ), { fixed:true });
+    const pages = root.querySelector(".ajm-page-list");
+    if (pages && game.user.isGM) {
+      const pageButton = event => event.target.closest("button[data-action-key=page]");
+      let dragged = null;
+      let marker = null;
+      const mark = (button, before) => {
+        if (marker) delete marker.dataset.dropEdge;
+        marker = button;
+        if (marker) marker.dataset.dropEdge = before ? "before" : "after";
+      };
+      const before = (event, button) => {
+        const box = button.getBoundingClientRect();
+        return event.clientY < box.top + box.height / 2;
+      };
+      pages.addEventListener("dragstart", event => {
+        const button = pageButton(event);
+        if (!button?.draggable || !event.dataTransfer) return;
+        dragged = button;
+        event.dataTransfer.setData("text/plain", button.dataset.key);
+        event.dataTransfer.effectAllowed = "move";
+      });
+      pages.addEventListener("dragover", event => {
+        const button = pageButton(event);
+        if (!dragged || !button || button === dragged) { mark(null); return; }
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        mark(button, before(event, button));
+      });
+      pages.addEventListener("dragleave", event => {
+        if (!pages.contains(event.relatedTarget)) mark(null);
+      });
+      pages.addEventListener("dragend", () => { dragged = null; mark(null); });
+      pages.addEventListener("drop", event => {
+        const button = pageButton(event);
+        if (!dragged || !button || button === dragged) return;
+        event.preventDefault();
+        const source = dragged.dataset.key;
+        dragged = null;
+        mark(null);
+        this.runDialog(() => this.reorderPage(source, button.dataset.key, before(event, button)));
+      });
+    }
     const video = root.querySelector("video[data-ajm-timestamp]");
     video?.addEventListener("loadedmetadata", () => {
       const volume = Number(video.dataset.ajmVolume);

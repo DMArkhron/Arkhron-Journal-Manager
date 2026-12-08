@@ -1,5 +1,15 @@
 export const LANGUAGES = { en:"English", "pt-BR":"Português (Brasil)", es:"Español", ru:"Русский", de:"Deutsch", fr:"Français", it:"Italiano" };
 const lines = {
+  movePage:["Move page","Mover página","Mover página","Переместить страницу","Seite verschieben","Déplacer la page","Sposta pagina"],
+  moveDestination:["Destination journal","Jornal de destino","Diario de destino","Целевой журнал","Zieljournal","Journal de destination","Diario di destinazione"],
+  noDestination:["Create a destination journal first.","Crie primeiro um jornal de destino.","Crea primero un diario de destino.","Сначала создайте целевой журнал.","Erstelle zuerst ein Zieljournal.","Créez d’abord un journal de destination.","Crea prima un diario di destinazione."],
+  moveNotice:["Moving changes the page UUID. Existing links may need updating, and inherited permissions follow the destination.",
+    "Mover altera o UUID da página. Links existentes podem precisar de atualização, e permissões herdadas seguem o jornal de destino.",
+    "Mover cambia el UUID de la página. Actualiza los enlaces si es necesario. Los permisos heredados siguen el destino.",
+    "Перемещение меняет UUID страницы. Может потребоваться обновить ссылки. Наследуемые права зависят от места назначения.",
+    "Beim Verschieben ändert sich die Seiten-UUID. Links müssen ggf. aktualisiert werden. Geerbte Berechtigungen folgen dem Ziel.",
+    "Le déplacement change l’UUID de la page. Il peut être nécessaire de mettre à jour les liens. Les permissions héritées suivent la destination.",
+    "Lo spostamento cambia l’UUID della pagina. Potrebbe essere necessario aggiornare i link. I permessi ereditati seguono la destinazione."],
   confirmDelete:["Permanently delete this journal entry or page?","Excluir permanentemente este jornal ou página?","¿Eliminar permanentemente esta entrada o página?","Удалить эту запись или страницу безвозвратно?","Diesen Eintrag oder diese Seite dauerhaft löschen?","Supprimer définitivement cette entrée ou cette page ?","Eliminare definitivamente questa voce o pagina?"],
   deletePage:["Delete page","Excluir página","Eliminar página","Удалить страницу","Seite löschen","Supprimer la page","Elimina pagina"],
   age:["Age","Idade","Edad","Возраст","Alter","Âge","Età"],
