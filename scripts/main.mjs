@@ -2,7 +2,7 @@ import { buildIndex, search, normalizeWorkspace, resolveTarget, PAGE_TYPES, LAYO
 import { LANGUAGES, translate } from "./i18n.mjs";
 import { mediaUrl, pageContent } from "./reader.mjs";
 import { journalSheet } from "./sheet.mjs";
-import { handoutPage, eligibleRecipients, selectedRecipients } from "./handouts.mjs";
+import { handoutPage, readHandout, createJournalHandout, eligibleRecipients, selectedRecipients } from "./handouts.mjs";
 import { audienceDialog, handoutDialog } from "./dialogs.mjs";
 
 const ID = "arkhron-journal-manager";
@@ -74,13 +74,20 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     const reading = current?.pageId ? current : entryPages[0];
     const pageIndex = entryPages.findIndex(row => row.key === reading?.key);
     const pages = entryPages.map(row => ({ ...row, active: row.key === reading?.key }));
-    const target = resolveTarget(game.journal, reading, game.user);
+    const target = resolveTarget(game.journal, reading ?? current, game.user);
+    const urls = urlOptions();
+    const profile = readHandout(target?.page);
+    const profilePage = profile && handoutPage(profile, t, urls);
+    const profileEmpty = profile && !(profile.subtitle || profile.description || profile.notes ||
+      (game.user.isGM && profile.secret) || mediaUrl(profile.image, urls.base, urls.route));
     return {
       query: this.query, listTitle: t(this.query.trim() ? "results" : this.panel), rows:rows.map(withIcon),
       focusMode:this.focusMode, canCreate:Boolean(game.user.isGM), canShow:Boolean(game.user.isGM && target?.page),
-      canAdd:mayEdit(resolveTarget(game.journal, current, game.user)?.entry),
+      canAdd:mayEdit(target?.entry), canEdit:mayEdit(target?.page ?? target?.entry),
       previous:entryPages[pageIndex - 1]?.key, next:entryPages[pageIndex + 1]?.key,
       readingKind:reading && t(reading.layout || reading.type),
+      readingIcon:reading && (ICONS[reading.layout] ?? ICONS[reading.type] ?? ICONS.other),
+      profileLayout:profile?.layout, profileEmpty,
       typeOptions: [["",t("allTypes")], ...[...PAGE_TYPES, ...LAYOUT_TYPES].map(type => [type,t(type)])]
         .map(([value,label]) => ({ value, label, selected:value===this.type })),
       folderOptions: [["*",t("allFolders")], ...[...folders].sort((a,b) => a[1].localeCompare(b[1]))]
@@ -89,8 +96,8 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
       tabs: this.state.tabs.map(key => indexed.get(key)).filter(Boolean).map(row => ({ ...withIcon(row), active: row.key === current?.key })),
       pages, current, bookmarked: current && this.state.favorites.includes(current.key),
       reading, nativeKey: reading?.key ?? current?.key,
-      content: pageContent(target?.page, {
-        isGM: game.user.isGM, ...urlOptions()
+      content: pageContent(profilePage || target?.page, {
+        isGM: game.user.isGM, ...urls
       })
     };
   }
@@ -127,25 +134,50 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     if (target.page && this.valid(key)) await sheet.goToPage?.(target.page.id);
   }
 
-  async createHandout(key) {
+  async createHandout(key, defaults = {}) {
     const entry = key ? this.valid(key)?.entry : null;
     if (key ? !mayEdit(entry) : !game.user.isGM) return;
     const folders = game.folders?.filter(folder => folder.type === "JournalEntry") ?? [];
-    const data = await handoutDialog(DialogV2, t, entry, folders, ICONS);
+    const data = await handoutDialog(DialogV2, t, entry, folders, ICONS, { fields:defaults, allowSecret:game.user.isGM });
     if (!data || (key ? !mayEdit(this.valid(key)?.entry) : !game.user.isGM)) return;
     const fields = Object.fromEntries(data);
     const schema = handoutPage(fields, t, urlOptions());
     if (!schema) return;
     if (entry) {
       const [page] = await entry.createEmbeddedDocuments("JournalEntryPage", [schema]);
-      if (page) await this.openCreated(entry, page);
+      if (!page) throw new Error("No journal page was created.");
+      await this.openCreated(entry, page);
     } else {
       const folder = folders.find(folder => folder.id === fields.folder)?.id ?? null;
-      const journal = await foundry.documents.JournalEntry.implementation.create({
-        name:schema.name, folder, ownership:{default:0}, pages:[schema]
-      });
-      if (journal) await this.openCreated(journal, journal.pages.contents[0]);
+      const created = await createJournalHandout(foundry.documents.JournalEntry.implementation, schema, folder);
+      if (!created?.page) throw new Error("No journal page was created.");
+      await this.openCreated(created.entry, created.page);
     }
+  }
+
+  async editHandout(key) {
+    const target = this.valid(key);
+    if (!target || !mayEdit(target.page ?? target.entry)) return;
+    if (!target.page) return this.createHandout(key, { name:target.entry.name, layout:"handout" });
+    const fields = readHandout(target.page);
+    if (!fields) return target.page.sheet.render({ force:true });
+    const original = target.page._source?.text?.content ?? target.page.text?.content;
+    const result = await handoutDialog(DialogV2, t, target.entry, [], ICONS, {
+      fields, editing:true, allowSecret:game.user.isGM
+    });
+    const page = this.valid(key)?.page;
+    if (!result || !mayEdit(page)) return;
+    if ((page._source?.text?.content ?? page.text?.content) !== original || page.name !== fields.name ||
+      page.flags?.[ID]?.layout !== fields.layout) {
+      throw new Error("The journal page changed while editing.");
+    }
+    const input = Object.fromEntries(result);
+    if (!game.user.isGM) input.secret = fields.secret;
+    const update = handoutPage(input, t, urlOptions());
+    if (!update) return;
+    await page.update({ name:update.name, text:update.text, [`flags.${ID}.layout`]:update.flags[ID].layout });
+    this.index = null;
+    await this.render();
   }
 
   async openCreated(entry, page) {
@@ -243,6 +275,7 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
       if (!button) return;
       const { actionKey, key } = button.dataset;
       if (actionKey === "create" || actionKey === "add") return this.runDialog(() => this.createHandout(key));
+      if (actionKey === "edit") return this.runDialog(() => this.editHandout(key));
       if (actionKey === "show") return this.runDialog(() => this.showPage(key));
       if (actionKey === "focus") { this.focusMode = !this.focusMode; return this.render(); }
       if (actionKey === "open" || actionKey === "page") return this.activate(key, actionKey === "page");

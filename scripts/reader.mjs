@@ -1,6 +1,7 @@
 const ELEMENTS = new Set(("a abbr b blockquote br caption code col colgroup dd del div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img kbd li mark ol p pre s section small source span strong sub sup table tbody td th thead tfoot tr u ul video").split(" "));
 const ATTRIBUTES = new Set(["alt", "title", "colspan", "rowspan", "scope", "lang", "dir", "start"]);
-const PROFILE_CLASSES = new Set(["ajm-profile","ajm-profile-simple","ajm-profile-art","ajm-profile-body","ajm-profile-subtitle","secret"]);
+const PROFILE_CLASSES = new Set(["ajm-profile","ajm-profile-simple","ajm-profile-art","ajm-profile-body",
+  "ajm-profile-subtitle","ajm-profile-description","ajm-profile-notes","secret"]);
 
 export function readableFragment(html, isGM, dom = document) {
   const template = dom.createElement("template");

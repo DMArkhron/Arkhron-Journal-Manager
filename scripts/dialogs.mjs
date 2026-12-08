@@ -1,4 +1,4 @@
-import { escape, HANDOUT_TYPES } from "./handouts.mjs";
+import { escape, HANDOUT_TYPES, handoutLabels } from "./handouts.mjs";
 
 function form(Dialog, title, content, action, cancel) {
   return Dialog.wait({
@@ -13,24 +13,29 @@ function form(Dialog, title, content, action, cancel) {
   });
 }
 
-export function handoutDialog(Dialog, t, entry, folders, icons) {
-  const types = HANDOUT_TYPES.map((key,i) => `<label><input type="radio" name="layout" value="${key}" ${i===0?"checked":""}>
-    <span><i class="fa-solid ${icons[key]}" aria-hidden="true"></i> ${escape(t(key))}</span></label>`).join("");
-  const destination = entry ? `<p class="ajm-dialog-context"><i class="fa-solid fa-book" aria-hidden="true"></i> ${escape(entry.name)}</p>` :
-    `<label>${escape(t("folder"))}<select name="folder"><option value="">${escape(t("unfiled"))}</option>
+export function handoutDialog(Dialog, t, entry, folders, icons, { fields = {}, editing = false, allowSecret = false } = {}) {
+  const layout = fields.layout ?? "npc";
+  const types = HANDOUT_TYPES.map(key => `<label class="ajm-layout-option"><input type="radio" name="layout" value="${key}" ${key===layout?"checked":""}>
+    <span><i class="fa-solid ${icons[key]}" aria-hidden="true"></i><strong>${escape(t(key))}</strong></span></label>`).join("");
+  const destination = entry ? "" : `<label>${escape(t("folder"))}<select name="folder"><option value="">${escape(t("unfiled"))}</option>
       ${folders.map(folder=>`<option value="${escape(folder.id)}">${escape(folder.name)}</option>`).join("")}</select></label>`;
-  return form(Dialog, t(entry ? "addPage" : "newHandout"), `${destination}
-    <fieldset class="ajm-layout-options"><legend>${escape(t("layout"))}</legend>${types}</fieldset>
+  const labels = key => HANDOUT_TYPES.map(type =>
+    `<span class="ajm-model-label ajm-model-${type}">${escape(t(handoutLabels[type][key]))}</span>`).join("");
+  const privateNotes = allowSecret ? `<label><span><i class="fa-solid fa-lock" aria-hidden="true"></i> ${escape(t("privateNotes"))}</span><textarea name="secret" rows="3">${escape(fields.secret)}</textarea></label>` : "";
+  return form(Dialog, t(editing ? "edit" : entry ? "addPage" : "newHandout"), `
+    <section class="ajm-dialog-model" aria-label="${escape(t("layout"))}">
+      <span class="ajm-field-label">${escape(t("layout"))}</span>
+      <div class="ajm-layout-options" role="radiogroup" aria-label="${escape(t("layout"))}">${types}</div>
+    </section>
     <div class="ajm-dialog-fields">
-      <label>${escape(t("name"))}<input name="name" required maxlength="120"></label>
-      <label>${escape(t("subtitle"))}<input name="subtitle" maxlength="160"></label>
+      <label>${escape(t("name"))}<input name="name" value="${escape(fields.name)}" required maxlength="120"></label>
+      <label><span>${labels("subtitle")}</span><input name="subtitle" value="${escape(fields.subtitle)}" maxlength="160"></label>
     </div>
-    <label>${escape(t("portrait"))}<file-picker type="image" name="image"></file-picker></label>
-    <label>${escape(t("description"))}<textarea name="description" rows="4"></textarea></label>
-    <details><summary>${escape(t("extraDetails"))}</summary>
-      <label>${escape(t("extraNotes"))}<textarea name="notes" rows="3"></textarea></label>
-      <label>${escape(t("privateNotes"))}<textarea name="secret" rows="3"></textarea></label>
-    </details>`, t("create"), t("cancel"));
+    <label>${escape(t("portrait"))}<file-picker type="image" name="image" value="${escape(fields.image)}"></file-picker></label>
+    <label>${escape(t("description"))}<textarea name="description" rows="4">${escape(fields.description)}</textarea></label>
+    <label><span>${labels("notes")}</span><textarea name="notes" rows="3">${escape(fields.notes)}</textarea></label>
+    ${privateNotes ? `<details ${fields.secret ? "open" : ""}><summary>${escape(t("privateNotes"))}</summary>${privateNotes}</details>` : ""}
+    ${destination}`, t(editing ? "save" : "create"), t("cancel"));
 }
 
 export function audienceDialog(Dialog, t, title, users) {

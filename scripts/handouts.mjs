@@ -1,6 +1,13 @@
 import { mediaUrl } from "./reader.mjs";
+import { LANGUAGES, translate } from "./i18n.mjs";
 
 export const HANDOUT_TYPES = ["npc", "place", "handout"];
+const ID = "arkhron-journal-manager";
+export const handoutLabels = {
+  npc: { subtitle:"occupation", notes:"roleplay" },
+  place: { subtitle:"region", notes:"pointsOfInterest" },
+  handout: { subtitle:"handoutSubtitle", notes:"notes" }
+};
 export const escape = value => String(value ?? "").replace(/[&<>"']/g, ch =>
   ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[ch]);
 const paragraphs = value => String(value ?? "").trim().split(/\r?\n+/).filter(Boolean)
@@ -17,15 +24,76 @@ export function handoutPage(input, t, options) {
   const description = paragraphs(input.description);
   const notes = paragraphs(input.notes);
   const secret = paragraphs(input.secret);
-  const details = notes ? `<h2>${escape(t(layout === "npc" ? "roleplay" : layout === "place" ? "pointsOfInterest" : "notes"))}</h2>${notes}` : "";
+  const section = (kind, label, body) => body ? `<section class="ajm-profile-${kind}"><h2>${escape(t(label))}</h2>${body}</section>` : "";
+  const details = section("notes", handoutLabels[layout].notes, notes);
   const art = image ? `<figure class="ajm-profile-art"><img src="${escape(image)}" alt="${escape(name)}"></figure>` : "";
   const privateNotes = secret ? `<section class="secret"><h2>${escape(t("privateNotes"))}</h2>${secret}</section>` : "";
   const html = `<section class="${image ? "ajm-profile" : "ajm-profile-simple"}">${art}<div class="ajm-profile-body">
-    ${subtitle ? `<p class="ajm-profile-subtitle">${escape(subtitle)}</p>` : ""}${description}${details}${privateNotes}</div></section>`;
+    ${subtitle ? `<p class="ajm-profile-subtitle">${escape(subtitle)}</p>` : ""}${section("description", "description", description)}${details}${privateNotes}</div></section>`;
   return {
     name, type:"text", text:{ format:1, content:html },
-    flags:{ "arkhron-journal-manager":{ layout } }
+    flags:{ [ID]:{ layout } }
   };
+}
+
+// Read the native document as the source of truth. Use the native editor for
+// any markup the plain-text fields cannot round-trip.
+export function readHandout(page, dom = document) {
+  const layout = page?.flags?.[ID]?.layout;
+  if (page?.type !== "text" || !HANDOUT_TYPES.includes(layout)) return null;
+  const fields = { name:page.name, layout, subtitle:"", image:"", description:"", notes:"", secret:"" };
+  const html = page.text?.content?.trim();
+  if (!html) return fields;
+  const template = dom.createElement("template");
+  template.innerHTML = html;
+  const children = element => [...element.childNodes].filter(node => node.nodeType !== 3 || node.textContent.trim());
+  const is = (element, tag, ...classes) => element?.localName === tag &&
+    (classes.length ? element.attributes.length === 1 && classes.includes(element.className) : !element.attributes.length);
+  const plain = (element, tag, ...classes) => is(element, tag, ...classes) &&
+    children(element).every(node => node.nodeType === 3);
+  const text = nodes => nodes.every(node => plain(node, "p")) ? nodes.map(node => node.textContent).join("\n") : null;
+  const isHeading = (element, key) => plain(element, "h2") &&
+    Object.keys(LANGUAGES).some(language => translate(key, language) === element.textContent);
+  const section = (element, key) => {
+    const [heading, ...body] = children(element);
+    return isHeading(heading, key) ? text(body) : null;
+  };
+  const [profile, ...rest] = children(template.content);
+  if (rest.length || !is(profile, "section", "ajm-profile", "ajm-profile-simple")) return null;
+  const parts = children(profile);
+  if (is(parts[0], "figure", "ajm-profile-art")) {
+    const [img, ...other] = children(parts.shift());
+    if (other.length || img?.localName !== "img" || !img.hasAttribute("src") ||
+      [...img.attributes].some(attr => !["src", "alt"].includes(attr.name))) return null;
+    const alt = img.getAttribute("alt");
+    if (alt && alt !== page.name) return null;
+    fields.image = img.getAttribute("src");
+  }
+  if (parts.length !== 1 || !is(parts[0], "div", "ajm-profile-body")) return null;
+  const body = children(parts[0]);
+  if (plain(body[0], "p", "ajm-profile-subtitle")) fields.subtitle = body.shift().textContent;
+  if (is(body.at(-1), "section", "secret")) fields.secret = section(body.pop(), "privateNotes");
+  // v0.3.0 used bare paragraphs separated by the optional notes heading.
+  if (body.every(node => plain(node, "p") || plain(node, "h2"))) {
+    const split = body.findIndex(node => node.localName === "h2");
+    fields.description = text(split < 0 ? body : body.slice(0, split));
+    if (split >= 0) {
+      if (!isHeading(body[split], handoutLabels[layout].notes)) return null;
+      fields.notes = text(body.slice(split + 1));
+    }
+  } else {
+    if (is(body[0], "section", "ajm-profile-description")) fields.description = section(body.shift(), "description");
+    if (is(body[0], "section", "ajm-profile-notes")) fields.notes = section(body.shift(), handoutLabels[layout].notes);
+    if (body.length) return null;
+  }
+  return Object.values(fields).includes(null) ? null : fields;
+}
+
+export async function createJournalHandout(Journal, schema, folder) {
+  const entry = await Journal.create({ name:schema.name, folder, ownership:{default:0}, pages:[schema] });
+  if (!entry) return null;
+  const page = entry.pages.contents[0] ?? (await entry.createEmbeddedDocuments("JournalEntryPage", [schema]))[0];
+  return { entry, page };
 }
 
 export function eligibleRecipients(users) {
