@@ -52,6 +52,7 @@
           </div>
           <div class="ajm-reader-actions">
             {{#if ../canEdit}}<button type="button" data-action-key="edit" data-key="{{../nativeKey}}"><i class="fa-solid fa-pen" aria-hidden="true"></i> {{ajmT "edit"}}</button>{{/if}}
+            {{#if ../canDeletePage}}<button type="button" data-action-key="delete" data-key="{{../nativeKey}}"><i class="fa-solid fa-trash" aria-hidden="true"></i> {{ajmT "deletePage"}}</button>{{/if}}
             {{#if ../canShow}}<button type="button" class="ajm-primary" data-action-key="show" data-key="{{../nativeKey}}"><i class="fa-solid fa-display" aria-hidden="true"></i> {{ajmT "show"}}</button>{{/if}}
             <button type="button" class="ajm-icon" data-action-key="bookmark" data-key="{{key}}" aria-pressed="{{../bookmarked}}" title="{{#if ../bookmarked}}{{ajmT "unpin"}}{{else}}{{ajmT "pin"}}{{/if}}" aria-label="{{#if ../bookmarked}}{{ajmT "unpin"}}{{else}}{{ajmT "pin"}}{{/if}}">
               <i class="{{#if ../bookmarked}}fa-solid{{else}}fa-regular{{/if}} fa-star" aria-hidden="true"></i>

@@ -2,7 +2,7 @@ import { buildIndex, search, normalizeWorkspace, resolveTarget, PAGE_TYPES, LAYO
 import { LANGUAGES, translate } from "./i18n.mjs";
 import { formatText, mediaUrl, pageContent } from "./reader.mjs";
 import { journalSheet } from "./sheet.mjs";
-import { handoutPage, readHandout, createJournalHandout, eligibleRecipients, selectedRecipients } from "./handouts.mjs";
+import { escape, handoutPage, readHandout, createJournalHandout, eligibleRecipients, selectedRecipients } from "./handouts.mjs";
 import { audienceDialog, handoutDialog } from "./dialogs.mjs";
 
 const ID = "arkhron-journal-manager";
@@ -82,7 +82,7 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     return {
       query: this.query, listTitle: t(this.query.trim() ? "results" : this.panel), rows:rows.map(withIcon),
       focusMode:this.focusMode, canCreate:Boolean(game.user.isGM), canShow:Boolean(game.user.isGM && target?.page),
-      canAdd:mayEdit(target?.entry), canEdit:mayEdit(target?.page ?? target?.entry),
+      canAdd:mayEdit(target?.entry), canEdit:mayEdit(target?.page ?? target?.entry), canDeletePage:mayEdit(target?.page),
       readingKind:reading && t(reading.layout || reading.type),
       readingIcon:reading && (ICONS[reading.layout] ?? ICONS[reading.type] ?? ICONS.other),
       profileLayout:profile?.layout, profileEmpty,
@@ -184,6 +184,26 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     await this.render();
   }
 
+  async deleteHandout(key) {
+    const target = this.valid(key);
+    if (!target || !mayEdit(target.page ?? target.entry)) return;
+    const document = target.page ?? target.entry;
+    const confirmed = await DialogV2.confirm({
+      window:{ title:game.i18n.localize("DELETE") },
+      content:`<p>${escape(t("confirmDelete"))}</p><p><strong>${escape(document.name)}</strong></p>`,
+      modal:true, rejectClose:false
+    });
+    const current = confirmed && this.valid(key);
+    if (!current || (current.page ?? current.entry) !== document || !mayEdit(document)) return;
+    if (current.page) await current.entry.deleteEmbeddedDocuments("JournalEntryPage", [current.page.id]);
+    else await current.entry.delete();
+    this.index = null;
+    this.state.tabs = this.state.tabs.filter(tab => current.page ? tab !== key : !tab.startsWith(current.entry.id + ":"));
+    if (this.state.active === key) this.state.active = current.page ? keyOf(current.entry.id) : this.state.tabs.at(-1) ?? "";
+    this.persist();
+    await this.render();
+  }
+
   async openCreated(entry, page) {
     this.index = null;
     this.query = "";
@@ -230,11 +250,11 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     super._onRender(context, options);
     const root = this.element.querySelector(".ajm");
     const actions = [
-      ["EDIT", "fa-pen", target => target.page ? target.page.sheet.render({force:true}) : this.openNative(target.entry.id + ":")],
+      ["EDIT", "fa-pen", target => target.page ? this.editHandout(keyOf(target.entry.id, target.page.id)) : this.openNative(keyOf(target.entry.id))],
       ["OWNERSHIP.Configure", "fa-users", target => new foundry.applications.apps.DocumentOwnershipConfig({ document:target.page ?? target.entry }).render({force:true})],
       ["SIDEBAR.Import", "fa-file-import", target => target.entry.importFromJSONDialog(), true],
       ["SIDEBAR.Export", "fa-file-export", target => target.entry.exportToJSON(), true],
-      ["DELETE", "fa-trash", target => (target.page ?? target.entry).deleteDialog()]
+      ["DELETE", "fa-trash", target => this.deleteHandout(keyOf(target.entry.id, target.page?.id))]
     ];
     new foundry.applications.ux.ContextMenu(root, ".ajm-result[data-key], .ajm-page-list button[data-action-key=page]", actions.map(
       ([name, icon, action, journalOnly]) => ({
@@ -304,6 +324,7 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
         return;
       }
       if (actionKey === "create" || actionKey === "add") return this.runDialog(() => this.createHandout(key));
+      if (actionKey === "delete") return this.runDialog(() => this.deleteHandout(key));
       if (actionKey === "edit") return this.runDialog(() => this.editHandout(key));
       if (actionKey === "show") return this.runDialog(() => this.showPage(key));
       if (actionKey === "focus") { this.focusMode = !this.focusMode; return this.render(); }

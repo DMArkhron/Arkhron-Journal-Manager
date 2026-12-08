@@ -3,7 +3,7 @@ import { escape, HANDOUT_TYPES, handoutLabels } from "./handouts.mjs";
 function collectForm(form) {
   if (!form.reportValidity()) return null;
   const editors = form.querySelectorAll("prose-mirror[name]");
-  for (const editor of editors) if (editor.isDirty?.()) editor.save();
+  for (const editor of editors) if (typeof editor.isDirty === "function" && editor.isDirty()) editor.save();
   const data = new FormData(form);
   for (const editor of editors) if (typeof editor.value === "string") data.set(editor.name, editor.value);
   for (const picker of form.querySelectorAll("file-picker[name]")) {
@@ -36,11 +36,18 @@ export function handoutDialog(Dialog, t, entry, folders, icons, { fields = {}, e
   const labels = key => HANDOUT_TYPES.map(type =>
     `<span class="ajm-model-label ajm-model-${type}">${escape(t(handoutLabels[type][key]))}</span>`).join("");
   const editor = key => {
-    const renderEditor = globalThis.foundry?.applications?.handlebars?.editor;
-    if (!renderEditor) return `<textarea name="${key}" rows="7">${escape(fields[key])}</textarea>`;
-    return renderEditor(fields[key] ?? "", {
-      target:key, engine:"prosemirror", button:false, editable:true, collaborate:false
-    }).toString();
+    const Editor = globalThis.customElements?.get("prose-mirror");
+    try {
+      if (Editor?.create) {
+        const value = fields[key] ?? "";
+        const element = Editor.create({ name:key, value, toggled:false, collaborate:false });
+        element.setAttribute("value", value);
+        return element.outerHTML;
+      }
+    } catch (error) {
+      console.warn("arkhron-journal-manager", error);
+    }
+    return `<textarea name="${key}" rows="7">${escape(fields[key])}</textarea>`;
   };
   const privateNotes = allowSecret ? `<div class="ajm-writing-area">${editor("secret")}</div>` : "";
   return form(Dialog, t(editing ? "edit" : entry ? "addPage" : "newHandout"), `

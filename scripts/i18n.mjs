@@ -1,5 +1,7 @@
 export const LANGUAGES = { en:"English", "pt-BR":"Português (Brasil)", es:"Español", ru:"Русский", de:"Deutsch", fr:"Français", it:"Italiano" };
 const lines = {
+  confirmDelete:["Permanently delete this journal entry or page?","Excluir permanentemente este jornal ou página?","¿Eliminar permanentemente esta entrada o página?","Удалить эту запись или страницу безвозвратно?","Diesen Eintrag oder diese Seite dauerhaft löschen?","Supprimer définitivement cette entrée ou cette page ?","Eliminare definitivamente questa voce o pagina?"],
+  deletePage:["Delete page","Excluir página","Eliminar página","Удалить страницу","Seite löschen","Supprimer la page","Elimina pagina"],
   age:["Age","Idade","Edad","Возраст","Alter","Âge","Età"],
   location:["Location","Localização","Ubicación","Местоположение","Aufenthaltsort","Localisation","Posizione"],
   details:["Details","Detalhes","Detalles","Подробности","Details","Détails","Dettagli"],
