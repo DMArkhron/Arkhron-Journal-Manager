@@ -2,7 +2,10 @@ import { escape, HANDOUT_TYPES, handoutLabels } from "./handouts.mjs";
 
 function collectForm(form) {
   if (!form.reportValidity()) return null;
+  const editors = form.querySelectorAll("prose-mirror[name]");
+  for (const editor of editors) editor.save?.();
   const data = new FormData(form);
+  for (const editor of editors) if (typeof editor.value === "string") data.set(editor.name, editor.value);
   for (const picker of form.querySelectorAll("file-picker[name]")) {
     const path = picker.input?.value ?? picker.value;
     if (typeof path === "string") data.set(picker.getAttribute("name"), path);
@@ -32,8 +35,10 @@ export function handoutDialog(Dialog, t, entry, folders, icons, { fields = {}, e
       ${folders.map(folder=>`<option value="${escape(folder.id)}">${escape(folder.name)}</option>`).join("")}</select></label>`;
   const labels = key => HANDOUT_TYPES.map(type =>
     `<span class="ajm-model-label ajm-model-${type}">${escape(t(handoutLabels[type][key]))}</span>`).join("");
-  const privateNotes = allowSecret ? `<label><span><i class="fa-solid fa-lock" aria-hidden="true"></i> ${escape(t("privateNotes"))}</span><textarea name="secret" rows="3">${escape(fields.secret)}</textarea></label>` : "";
+  const editor = key => `<prose-mirror name="${key}" value="${escape(fields[key])}"></prose-mirror>`;
+  const privateNotes = allowSecret ? `<label><span><i class="fa-solid fa-lock" aria-hidden="true"></i> ${escape(t("privateNotes"))}</span>${editor("secret")}</label>` : "";
   return form(Dialog, t(editing ? "edit" : entry ? "addPage" : "newHandout"), `
+    <input type="hidden" name="rich" value="true">
     <section class="ajm-dialog-model" aria-label="${escape(t("layout"))}">
       <span class="ajm-field-label">${escape(t("layout"))}</span>
       <div class="ajm-layout-options" role="radiogroup" aria-label="${escape(t("layout"))}">${editing ? cards(profiles) : cards(nativeTypes)}</div>
@@ -52,8 +57,8 @@ export function handoutDialog(Dialog, t, entry, folders, icons, { fields = {}, e
     <label class="ajm-video-field">${escape(t("video"))}<file-picker type="video" name="video"></file-picker></label>
     <label class="ajm-pdf-field">PDF<file-picker type="any" name="pdf"></file-picker></label>
     <label class="ajm-caption-field">${escape(t("caption"))}<input name="caption"></label>
-    <label class="ajm-description-field">${escape(t("description"))}<textarea name="description" rows="4">${escape(fields.description)}</textarea></label>
-    <label class="ajm-profile-field"><span>${labels("notes")}</span><textarea name="notes" rows="3">${escape(fields.notes)}</textarea></label>
+    <label class="ajm-description-field">${escape(t("description"))}${editor("description")}</label>
+    <label class="ajm-profile-field"><span>${labels("notes")}</span>${editor("notes")}</label>
     ${privateNotes ? `<details class="ajm-profile-field" ${fields.secret ? "open" : ""}><summary>${escape(t("privateNotes"))}</summary>${privateNotes}</details>` : ""}
     ${destination}`, t(editing ? "save" : "create"), t("cancel"));
 }

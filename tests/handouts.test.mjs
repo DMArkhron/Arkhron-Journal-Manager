@@ -64,3 +64,12 @@ test("native formats keep their document type and treasure keeps its value", () 
   assert.equal(treasure.flags["arkhron-journal-manager"].layout, "treasure");
   assert.match(treasure.text.content, /200 gp/);
 });
+
+test("Foundry editor HTML retains formatting and the GM secret wrapper", () => {
+  const page = handoutPage({ name:"NPC", layout:"npc", rich:true,
+    description:"<p><strong>Bold</strong></p>", notes:"<ul><li>Detail</li></ul>", secret:"<p>Private</p>"
+  }, key=>key, options);
+  assert.match(page.text.content, /<strong>Bold<\/strong>/);
+  assert.match(page.text.content, /<ul><li>Detail<\/li><\/ul>/);
+  assert.match(page.text.content, /<section class="secret"><h2>privateNotes<\/h2><p>Private<\/p>/);
+});

@@ -75,9 +75,9 @@
             <button type="button" data-action-key="npc-tab" data-npc-tab data-key="details" aria-pressed="false">{{ajmT "details"}}</button>
             {{#if ../npc.secret}}<button type="button" data-action-key="npc-tab" data-npc-tab data-key="notes" aria-pressed="false">{{ajmT "privateNotes"}}</button>{{/if}}
           </nav>
-          <section data-npc-panel="description">{{#if ../npc.description}}<p>{{../npc.description}}</p>{{else}}<p>{{ajmT "unspecified"}}</p>{{/if}}</section>
-          <section data-npc-panel="details" hidden><h3>{{ajmT "roleplay"}}</h3><p>{{#if ../npc.notes}}{{../npc.notes}}{{else}}{{ajmT "unspecified"}}{{/if}}</p></section>
-          {{#if ../npc.secret}}<section class="secret" data-npc-panel="notes" hidden><p>{{../npc.secret}}</p></section>{{/if}}
+          <section data-npc-panel="description">{{#if ../npc.description}}{{{../npc.description}}}{{else}}<p>{{ajmT "unspecified"}}</p>{{/if}}</section>
+          <section data-npc-panel="details" hidden><h3>{{ajmT "roleplay"}}</h3>{{#if ../npc.notes}}{{{../npc.notes}}}{{else}}<p>{{ajmT "unspecified"}}</p>{{/if}}</section>
+          {{#if ../npc.secret}}<section class="secret" data-npc-panel="notes" hidden>{{{../npc.secret}}}</section>{{/if}}
         </article>
         {{else if ../profileEmpty}}<div class="ajm-reader-empty">
           <i class="fa-solid {{../readingIcon}}" aria-hidden="true"></i><p>{{ajmT "emptyHandout"}}</p>

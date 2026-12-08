@@ -12,7 +12,7 @@ test("handout saves the live Foundry picker path even when FormData omits it or 
       // A FilePicker can update its visible input without updating the form entry.
       const entries = [["name", "Portrait"]];
       if (staleImage !== undefined) entries.push(["image", staleImage]);
-      const form = { entries, reportValidity:() => true, querySelectorAll:() => [{ input, getAttribute:() => "image" }] };
+      const form = { entries, reportValidity:() => true, querySelectorAll:selector => selector.startsWith("prose-mirror") ? [] : [{ input, getAttribute:() => "image" }] };
       return config.buttons[0].callback(null, { form });
     } };
     return handoutDialog(Dialog, key => key, null, [], {});

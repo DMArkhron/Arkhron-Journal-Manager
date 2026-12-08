@@ -188,3 +188,6 @@
 .ajm-npc-tabs { display:flex; flex-wrap:wrap; gap:6px; border-bottom:1px solid var(--ajm-line); padding-block:12px 8px; margin-bottom:12px; }
 .ajm-npc [data-npc-panel] p { white-space:pre-wrap; }
 .ajm-npc [hidden] { display:none !important; }
+
+.ajm-dialog prose-mirror { display:block; min-height:9rem; width:100%; min-width:0; }
+.ajm-dialog prose-mirror .editor-content { min-height:6rem; }

@@ -1,6 +1,6 @@
 import { buildIndex, search, normalizeWorkspace, resolveTarget, PAGE_TYPES, LAYOUT_TYPES, filterRows, keyOf } from "./index.mjs";
 import { LANGUAGES, translate } from "./i18n.mjs";
-import { mediaUrl, pageContent } from "./reader.mjs";
+import { formatText, mediaUrl, pageContent } from "./reader.mjs";
 import { journalSheet } from "./sheet.mjs";
 import { handoutPage, readHandout, createJournalHandout, eligibleRecipients, selectedRecipients } from "./handouts.mjs";
 import { audienceDialog, handoutDialog } from "./dialogs.mjs";
@@ -87,7 +87,9 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
       readingIcon:reading && (ICONS[reading.layout] ?? ICONS[reading.type] ?? ICONS.other),
       profileLayout:profile?.layout, profileEmpty,
       npc: profile?.layout === "npc" ? { ...profile, image:mediaUrl(profile.image, urls.base, urls.route),
-        secret:game.user.isGM ? profile.secret : "" } : null,
+        description:formatText(profile.description, { ...urls, isGM:game.user.isGM }),
+        notes:formatText(profile.notes, { ...urls, isGM:game.user.isGM }),
+        secret:game.user.isGM ? formatText(profile.secret, { ...urls, isGM:true }) : "" } : null,
       profilePrice:profile?.layout === "treasure" ? profile.subtitle : "",
       typeOptions: [["",t("allTypes")], ...[...PAGE_TYPES, ...LAYOUT_TYPES].map(type => [type,t(type)])]
         .map(([value,label]) => ({ value, label, selected:value===this.type })),
@@ -227,6 +229,26 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
   _onRender(context, options) {
     super._onRender(context, options);
     const root = this.element.querySelector(".ajm");
+    const actions = [
+      ["EDIT", "fa-pen", target => target.page ? target.page.sheet.render({force:true}) : this.openNative(target.entry.id + ":")],
+      ["OWNERSHIP.Configure", "fa-users", target => new foundry.applications.apps.DocumentOwnershipConfig({ document:target.page ?? target.entry }).render({force:true})],
+      ["SIDEBAR.Import", "fa-file-import", target => target.entry.importFromJSONDialog(), true],
+      ["SIDEBAR.Export", "fa-file-export", target => target.entry.exportToJSON(), true],
+      ["DELETE", "fa-trash", target => (target.page ?? target.entry).deleteDialog()]
+    ];
+    new foundry.applications.ux.ContextMenu(root, ".ajm-result[data-key], .ajm-page-list button[data-action-key=page]", actions.map(
+      ([name, icon, action, journalOnly]) => ({
+        name, icon:`<i class="fa-solid ${icon}"></i>`,
+        condition:element => {
+          const target = this.valid(element.dataset.key);
+          return mayEdit(target?.page ?? target?.entry) && (!journalOnly || (!target.page && game.user.isGM));
+        },
+        callback:element => this.runDialog(() => {
+          const target = this.valid(element.dataset.key);
+          if (mayEdit(target?.page ?? target?.entry) && (!journalOnly || (!target.page && game.user.isGM))) return action(target);
+        })
+      })
+    ), { fixed:true });
     const video = root.querySelector("video[data-ajm-timestamp]");
     video?.addEventListener("loadedmetadata", () => {
       const volume = Number(video.dataset.ajmVolume);

@@ -11,15 +11,16 @@ export const handoutLabels = {
 };
 export const escape = value => String(value ?? "").replace(/[&<>"']/g, ch =>
   ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[ch]);
-const paragraphs = value => String(value ?? "").trim().split(/\r?\n+/).filter(Boolean)
+export const paragraphs = value => String(value ?? "").trim().split(/\r?\n+/).filter(Boolean)
   .map(line => `<p>${escape(line)}</p>`).join("");
 
 export function handoutPage(input, t, options) {
   const name = String(input.name ?? "").trim().slice(0,120);
   if (!name) return null;
+  const body = key => input.rich ? String(input[key] ?? "").trim() : paragraphs(input[key]);
   if (["text", "image", "video", "pdf"].includes(input.layout)) {
     const type = input.layout;
-    if (type === "text") return { name, type, text:{ format:1, content:paragraphs(input.description) } };
+    if (type === "text") return { name, type, text:{ format:1, content:body("description") } };
     const src = String(input[type] ?? "").trim();
     if (src && !mediaUrl(src, options.base, options.route)) return null;
     return { name, type, src, ...(type === "image" ? { image:{caption:String(input.caption ?? "").trim()} } : {}) };
@@ -29,9 +30,9 @@ export function handoutPage(input, t, options) {
   // Keep local paths portable across Foundry hosts.
   const image = mediaUrl(raw, options.base, options.route) ? raw : "";
   const subtitle = String(input.subtitle ?? "").trim();
-  const description = paragraphs(input.description);
-  const notes = paragraphs(input.notes);
-  const secret = paragraphs(input.secret);
+  const description = body("description");
+  const notes = body("notes");
+  const secret = body("secret");
   const section = (kind, label, body) => body ? `<section class="ajm-profile-${kind}"><h2>${escape(t(label))}</h2>${body}</section>` : "";
   const identity = layout === "npc" ? section("age", "age", paragraphs(input.age)) +
     section("location", "location", paragraphs(input.location)) : "";
@@ -51,7 +52,7 @@ export function handoutPage(input, t, options) {
 export function readHandout(page, dom = document) {
   const layout = page?.flags?.[ID]?.layout;
   if (page?.type !== "text" || !HANDOUT_TYPES.includes(layout)) return null;
-  const fields = { name:page.name, layout, subtitle:"", age:"", location:"", image:"", description:"", notes:"", secret:"" };
+  const fields = { name:page.name, layout, rich:true, subtitle:"", age:"", location:"", image:"", description:"", notes:"", secret:"" };
   const html = page.text?.content?.trim();
   if (!html) return fields;
   const template = dom.createElement("template");
@@ -64,9 +65,10 @@ export function readHandout(page, dom = document) {
   const text = nodes => nodes.every(node => plain(node, "p")) ? nodes.map(node => node.textContent).join("\n") : null;
   const isHeading = (element, key) => plain(element, "h2") &&
     Object.keys(LANGUAGES).some(language => translate(key, language) === element.textContent);
-  const section = (element, key) => {
+  const section = (element, key, rich = true) => {
     const [heading, ...body] = children(element);
-    return isHeading(heading, key) ? text(body) : null;
+    if (!isHeading(heading, key)) return null;
+    return rich ? body.map(node => node.nodeType === 1 ? node.outerHTML : escape(node.textContent)).join("") : text(body);
   };
   const [profile, ...rest] = children(template.content);
   if (rest.length || !is(profile, "section", "ajm-profile", "ajm-profile-simple")) return null;
@@ -84,17 +86,17 @@ export function readHandout(page, dom = document) {
   if (plain(body[0], "p", "ajm-profile-subtitle")) fields.subtitle = body.shift().textContent;
   if (layout === "npc") {
     for (const key of ["age", "location"]) {
-      if (is(body[0], "section", "ajm-profile-" + key)) fields[key] = section(body.shift(), key);
+      if (is(body[0], "section", "ajm-profile-" + key)) fields[key] = section(body.shift(), key, false);
     }
   }
   if (is(body.at(-1), "section", "secret")) fields.secret = section(body.pop(), "privateNotes");
   // v0.3.0 used bare paragraphs separated by the optional notes heading.
   if (body.every(node => plain(node, "p") || plain(node, "h2"))) {
     const split = body.findIndex(node => node.localName === "h2");
-    fields.description = text(split < 0 ? body : body.slice(0, split));
+    fields.description = paragraphs(text(split < 0 ? body : body.slice(0, split)));
     if (split >= 0) {
       if (!isHeading(body[split], handoutLabels[layout].notes)) return null;
-      fields.notes = text(body.slice(split + 1));
+      fields.notes = paragraphs(text(body.slice(split + 1)));
     }
   } else {
     if (is(body[0], "section", "ajm-profile-description")) fields.description = section(body.shift(), "description");
