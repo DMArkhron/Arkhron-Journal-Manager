@@ -59,7 +59,27 @@
             <button type="button" class="ajm-icon" data-action-key="native" data-key="{{../nativeKey}}" title="{{ajmT "native"}}" aria-label="{{ajmT "native"}}"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></button>
           </div>
         </header>
-        {{#if ../profileEmpty}}<div class="ajm-reader-empty">
+        {{#if ../npc}}
+        <article class="ajm-handout ajm-npc">
+          <div class="ajm-npc-identity">
+            {{#if ../npc.image}}<img src="{{../npc.image}}" alt="{{../npc.name}}" loading="lazy">
+            {{else}}<span class="ajm-npc-placeholder" aria-hidden="true"><i class="fa-solid fa-user"></i></span>{{/if}}
+            <dl>
+              <div><dt>{{ajmT "occupation"}}</dt><dd>{{#if ../npc.subtitle}}{{../npc.subtitle}}{{else}}{{ajmT "unspecified"}}{{/if}}</dd></div>
+              <div><dt>{{ajmT "age"}}</dt><dd>{{#if ../npc.age}}{{../npc.age}}{{else}}{{ajmT "unspecified"}}{{/if}}</dd></div>
+              <div><dt>{{ajmT "location"}}</dt><dd>{{#if ../npc.location}}{{../npc.location}}{{else}}{{ajmT "unspecified"}}{{/if}}</dd></div>
+            </dl>
+          </div>
+          <nav class="ajm-npc-tabs" aria-label="{{ajmT "details"}}">
+            <button type="button" data-action-key="npc-tab" data-npc-tab data-key="description" aria-pressed="true">{{ajmT "description"}}</button>
+            <button type="button" data-action-key="npc-tab" data-npc-tab data-key="details" aria-pressed="false">{{ajmT "details"}}</button>
+            {{#if ../npc.secret}}<button type="button" data-action-key="npc-tab" data-npc-tab data-key="notes" aria-pressed="false">{{ajmT "privateNotes"}}</button>{{/if}}
+          </nav>
+          <section data-npc-panel="description">{{#if ../npc.description}}<p>{{../npc.description}}</p>{{else}}<p>{{ajmT "unspecified"}}</p>{{/if}}</section>
+          <section data-npc-panel="details" hidden><h3>{{ajmT "roleplay"}}</h3><p>{{#if ../npc.notes}}{{../npc.notes}}{{else}}{{ajmT "unspecified"}}{{/if}}</p></section>
+          {{#if ../npc.secret}}<section class="secret" data-npc-panel="notes" hidden><p>{{../npc.secret}}</p></section>{{/if}}
+        </article>
+        {{else if ../profileEmpty}}<div class="ajm-reader-empty">
           <i class="fa-solid {{../readingIcon}}" aria-hidden="true"></i><p>{{ajmT "emptyHandout"}}</p>
           {{#if ../canEdit}}<button type="button" class="ajm-primary" data-action-key="edit" data-key="{{../nativeKey}}"><i class="fa-solid fa-pen" aria-hidden="true"></i> {{ajmT "fillHandout"}}</button>{{/if}}
         </div>{{else}}

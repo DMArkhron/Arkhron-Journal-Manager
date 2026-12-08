@@ -176,3 +176,15 @@
   .ajm-focus .ajm-columns:has(.ajm-page-list) { grid-template-rows:minmax(0,1fr); }
 }
 .ajm-handout[data-layout="treasure"] .ajm-profile-subtitle { display:none; }
+
+.ajm-dialog-body:not(:has([name="layout"][value="npc"]:checked)) .ajm-npc-fields { display:none; }
+.ajm-npc-identity { display:grid; grid-template-columns:minmax(72px, min(30%, 130px)) minmax(0,1fr); gap:14px; align-items:start; }
+.ajm-npc-identity img, .ajm-npc-placeholder { width:100%; border-radius:6px; border:1px solid var(--ajm-line); }
+.ajm-npc-identity img { aspect-ratio:4/5; object-fit:cover; }
+.ajm-npc-placeholder { display:grid; aspect-ratio:4/5; place-items:center; font-size:24px; color:var(--ajm-muted); }
+.ajm-npc-identity dl { display:grid; gap:8px; margin:0; }
+.ajm-npc-identity dt { font-size:.8em; color:var(--ajm-muted); }
+.ajm-npc-identity dd { margin:0; font-weight:650; }
+.ajm-npc-tabs { display:flex; flex-wrap:wrap; gap:6px; border-bottom:1px solid var(--ajm-line); padding-block:12px 8px; margin-bottom:12px; }
+.ajm-npc [data-npc-panel] p { white-space:pre-wrap; }
+.ajm-npc [hidden] { display:none !important; }

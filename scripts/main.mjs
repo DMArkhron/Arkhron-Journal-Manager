@@ -86,6 +86,8 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
       readingKind:reading && t(reading.layout || reading.type),
       readingIcon:reading && (ICONS[reading.layout] ?? ICONS[reading.type] ?? ICONS.other),
       profileLayout:profile?.layout, profileEmpty,
+      npc: profile?.layout === "npc" ? { ...profile, image:mediaUrl(profile.image, urls.base, urls.route),
+        secret:game.user.isGM ? profile.secret : "" } : null,
       profilePrice:profile?.layout === "treasure" ? profile.subtitle : "",
       typeOptions: [["",t("allTypes")], ...[...PAGE_TYPES, ...LAYOUT_TYPES].map(type => [type,t(type)])]
         .map(([value,label]) => ({ value, label, selected:value===this.type })),
@@ -273,6 +275,12 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
       const button = event.target.closest("button[data-action-key]");
       if (!button) return;
       const { actionKey, key } = button.dataset;
+      if (actionKey === "npc-tab") {
+        const sheet = button.closest(".ajm-npc");
+        for (const tab of sheet.querySelectorAll("[data-npc-tab]")) tab.setAttribute("aria-pressed", String(tab === button));
+        for (const panel of sheet.querySelectorAll("[data-npc-panel]")) panel.hidden = panel.dataset.npcPanel !== key;
+        return;
+      }
       if (actionKey === "create" || actionKey === "add") return this.runDialog(() => this.createHandout(key));
       if (actionKey === "edit") return this.runDialog(() => this.editHandout(key));
       if (actionKey === "show") return this.runDialog(() => this.showPage(key));

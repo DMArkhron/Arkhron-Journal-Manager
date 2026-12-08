@@ -33,11 +33,13 @@ export function handoutPage(input, t, options) {
   const notes = paragraphs(input.notes);
   const secret = paragraphs(input.secret);
   const section = (kind, label, body) => body ? `<section class="ajm-profile-${kind}"><h2>${escape(t(label))}</h2>${body}</section>` : "";
+  const identity = layout === "npc" ? section("age", "age", paragraphs(input.age)) +
+    section("location", "location", paragraphs(input.location)) : "";
   const details = section("notes", handoutLabels[layout].notes, notes);
   const art = image ? `<figure class="ajm-profile-art"><img src="${escape(image)}" alt="${escape(name)}"></figure>` : "";
   const privateNotes = secret ? `<section class="secret"><h2>${escape(t("privateNotes"))}</h2>${secret}</section>` : "";
   const html = `<section class="${image ? "ajm-profile" : "ajm-profile-simple"}">${art}<div class="ajm-profile-body">
-    ${subtitle ? `<p class="ajm-profile-subtitle">${escape(subtitle)}</p>` : ""}${section("description", "description", description)}${details}${privateNotes}</div></section>`;
+    ${subtitle ? `<p class="ajm-profile-subtitle">${escape(subtitle)}</p>` : ""}${identity}${section("description", "description", description)}${details}${privateNotes}</div></section>`;
   return {
     name, type:"text", text:{ format:1, content:html },
     flags:{ [ID]:{ layout } }
@@ -49,7 +51,7 @@ export function handoutPage(input, t, options) {
 export function readHandout(page, dom = document) {
   const layout = page?.flags?.[ID]?.layout;
   if (page?.type !== "text" || !HANDOUT_TYPES.includes(layout)) return null;
-  const fields = { name:page.name, layout, subtitle:"", image:"", description:"", notes:"", secret:"" };
+  const fields = { name:page.name, layout, subtitle:"", age:"", location:"", image:"", description:"", notes:"", secret:"" };
   const html = page.text?.content?.trim();
   if (!html) return fields;
   const template = dom.createElement("template");
@@ -80,6 +82,11 @@ export function readHandout(page, dom = document) {
   if (parts.length !== 1 || !is(parts[0], "div", "ajm-profile-body")) return null;
   const body = children(parts[0]);
   if (plain(body[0], "p", "ajm-profile-subtitle")) fields.subtitle = body.shift().textContent;
+  if (layout === "npc") {
+    for (const key of ["age", "location"]) {
+      if (is(body[0], "section", "ajm-profile-" + key)) fields[key] = section(body.shift(), key);
+    }
+  }
   if (is(body.at(-1), "section", "secret")) fields.secret = section(body.pop(), "privateNotes");
   // v0.3.0 used bare paragraphs separated by the optional notes heading.
   if (body.every(node => plain(node, "p") || plain(node, "h2"))) {

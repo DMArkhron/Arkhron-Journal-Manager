@@ -1,5 +1,9 @@
 export const LANGUAGES = { en:"English", "pt-BR":"Português (Brasil)", es:"Español", ru:"Русский", de:"Deutsch", fr:"Français", it:"Italiano" };
 const lines = {
+  age:["Age","Idade","Edad","Возраст","Alter","Âge","Età"],
+  location:["Location","Localização","Ubicación","Местоположение","Aufenthaltsort","Localisation","Posizione"],
+  details:["Details","Detalhes","Detalles","Подробности","Details","Détails","Dettagli"],
+  unspecified:["Unspecified","Não informado","Sin especificar","Не указано","Keine Angabe","Non renseigné","Non specificato"],
   treasure:["Treasure","Tesouro","Tesoro","Сокровище","Schatz","Trésor","Tesoro"],
   price:["Price or estimated value","Preço ou valor estimado","Precio o valor estimado","Цена или оценка","Preis oder Schätzwert","Prix ou valeur estimée","Prezzo o valore stimato"],
   caption:["Caption","Legenda","Pie de imagen","Подпись","Bildunterschrift","Légende","Didascalia"],

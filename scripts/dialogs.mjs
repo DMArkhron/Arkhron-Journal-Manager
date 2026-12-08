@@ -44,6 +44,10 @@ export function handoutDialog(Dialog, t, entry, folders, icons, { fields = {}, e
       <label>${escape(t("name"))}<input name="name" value="${escape(fields.name)}" required maxlength="120"></label>
       <label class="ajm-profile-field"><span>${labels("subtitle")}</span><input name="subtitle" value="${escape(fields.subtitle)}" maxlength="160"></label>
     </div>
+    <div class="ajm-dialog-fields ajm-npc-fields">
+      <label>${escape(t("age"))}<input name="age" value="${escape(fields.age)}" maxlength="80"></label>
+      <label>${escape(t("location"))}<input name="location" value="${escape(fields.location)}" maxlength="160"></label>
+    </div>
     <label class="ajm-image-field">${escape(t("portrait"))}<file-picker type="image" name="image" value="${escape(fields.image)}"></file-picker></label>
     <label class="ajm-video-field">${escape(t("video"))}<file-picker type="video" name="video"></file-picker></label>
     <label class="ajm-pdf-field">PDF<file-picker type="any" name="pdf"></file-picker></label>
