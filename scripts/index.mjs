@@ -2,7 +2,7 @@ import { readableFragment } from "./reader.mjs";
 export const OBSERVER = "OBSERVER";
 export const keyOf = (entryId, pageId) => `${entryId}:${pageId ?? ""}`;
 export const PAGE_TYPES = ["text", "image", "video", "pdf", "other"];
-export const LAYOUT_TYPES = ["npc", "place", "handout"];
+export const LAYOUT_TYPES = ["npc", "place", "treasure", "handout"];
 export const normalize = value => String(value ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 
 export function canRead(document, user) {

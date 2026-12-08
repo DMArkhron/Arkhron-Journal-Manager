@@ -1,11 +1,12 @@
 import { mediaUrl } from "./reader.mjs";
 import { LANGUAGES, translate } from "./i18n.mjs";
 
-export const HANDOUT_TYPES = ["npc", "place", "handout"];
+export const HANDOUT_TYPES = ["npc", "place", "treasure", "handout"];
 const ID = "arkhron-journal-manager";
 export const handoutLabels = {
   npc: { subtitle:"occupation", notes:"roleplay" },
   place: { subtitle:"region", notes:"pointsOfInterest" },
+  treasure: { subtitle:"price", notes:"notes" },
   handout: { subtitle:"handoutSubtitle", notes:"notes" }
 };
 export const escape = value => String(value ?? "").replace(/[&<>"']/g, ch =>
@@ -16,6 +17,13 @@ const paragraphs = value => String(value ?? "").trim().split(/\r?\n+/).filter(Bo
 export function handoutPage(input, t, options) {
   const name = String(input.name ?? "").trim().slice(0,120);
   if (!name) return null;
+  if (["text", "image", "video", "pdf"].includes(input.layout)) {
+    const type = input.layout;
+    if (type === "text") return { name, type, text:{ format:1, content:paragraphs(input.description) } };
+    const src = String(input[type] ?? "").trim();
+    if (src && !mediaUrl(src, options.base, options.route)) return null;
+    return { name, type, src, ...(type === "image" ? { image:{caption:String(input.caption ?? "").trim()} } : {}) };
+  }
   const layout = HANDOUT_TYPES.includes(input.layout) ? input.layout : "handout";
   const raw = String(input.image ?? "").trim();
   // Keep local paths portable across Foundry hosts.

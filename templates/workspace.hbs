@@ -48,6 +48,7 @@
           <div class="ajm-reader-heading">
             {{#if ../reading}}<span class="ajm-kind"><i class="fa-solid {{../readingIcon}}" aria-hidden="true"></i> {{../readingKind}}</span>{{/if}}
             <h2>{{#if ../reading}}{{../reading.page}}{{else}}{{entry}}{{/if}}</h2>
+            {{#if ../profilePrice}}<small>{{ajmT "price"}} · {{../profilePrice}}</small>{{/if}}
           </div>
           <div class="ajm-reader-actions">
             {{#if ../canEdit}}<button type="button" data-action-key="edit" data-key="{{../nativeKey}}"><i class="fa-solid fa-pen" aria-hidden="true"></i> {{ajmT "edit"}}</button>{{/if}}
@@ -58,16 +59,6 @@
             <button type="button" class="ajm-icon" data-action-key="native" data-key="{{../nativeKey}}" title="{{ajmT "native"}}" aria-label="{{ajmT "native"}}"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></button>
           </div>
         </header>
-        <nav class="ajm-pages" aria-label="{{ajmT "pages"}}">
-          {{#if ../pages}}
-            <button type="button" class="ajm-icon" aria-label="{{ajmT "previous"}}" title="{{ajmT "previous"}}" data-action-key="page" data-key="{{../previous}}" {{#unless ../previous}}disabled{{/unless}}><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
-            <select data-ajm-page-select aria-label="{{ajmT "pages"}}">
-              {{#each ../pages}}<option value="{{key}}" {{#if active}}selected{{/if}}>{{page}}</option>{{/each}}
-            </select>
-            <button type="button" class="ajm-icon" aria-label="{{ajmT "next"}}" title="{{ajmT "next"}}" data-action-key="page" data-key="{{../next}}" {{#unless ../next}}disabled{{/unless}}><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
-          {{/if}}
-          {{#if ../pages}}{{#if ../canAdd}}<button type="button" data-action-key="add" data-key="{{key}}"><i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i> {{ajmT "addPage"}}</button>{{/if}}{{/if}}
-        </nav>
         {{#if ../profileEmpty}}<div class="ajm-reader-empty">
           <i class="fa-solid {{../readingIcon}}" aria-hidden="true"></i><p>{{ajmT "emptyHandout"}}</p>
           {{#if ../canEdit}}<button type="button" class="ajm-primary" data-action-key="edit" data-key="{{../nativeKey}}"><i class="fa-solid fa-pen" aria-hidden="true"></i> {{ajmT "fillHandout"}}</button>{{/if}}
@@ -85,7 +76,7 @@
           {{#if embed}}<div class="ajm-handout">
             <iframe src="{{src}}" title="{{@root.reading.page}}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation" allowfullscreen></iframe>
           </div>{{/if}}
-        {{else}}{{#if ../reading}}<p class="ajm-empty">{{ajmT "media"}}</p>{{else}}<div class="ajm-reader-empty">
+        {{else}}{{#if ../reading}}<div class="ajm-reader-empty"><p>{{ajmT "media"}}</p><button type="button" data-action-key="native" data-key="{{../nativeKey}}">{{ajmT "native"}}</button></div>{{else}}<div class="ajm-reader-empty">
           <i class="fa-solid fa-book" aria-hidden="true"></i><p>{{ajmT "emptyJournal"}}</p>
           {{#if ../canAdd}}<button type="button" class="ajm-primary" data-action-key="edit" data-key="{{../nativeKey}}"><i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i> {{ajmT "addPage"}}</button>{{/if}}
         </div>{{/if}}{{/with}}
@@ -94,5 +85,9 @@
         {{#if canCreate}}<button type="button" data-action-key="create"><i class="fa-solid fa-plus" aria-hidden="true"></i> {{ajmT "newHandout"}}</button>{{/if}}
       </div>{{/with}}
     </section>
+    {{#if current}}<aside class="ajm-page-list" aria-label="{{ajmT "pages"}}">
+      <header><strong>{{current.entry}}</strong>{{#if canAdd}}<button type="button" data-action-key="add" data-key="{{current.key}}" title="{{ajmT "addPage"}}" aria-label="{{ajmT "addPage"}}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>{{/if}}</header>
+      <ol>{{#each pages}}<li><button type="button" data-action-key="page" data-key="{{key}}" {{#if active}}aria-current="page"{{/if}}><i class="fa-solid {{icon}}" aria-hidden="true"></i><span>{{page}}</span></button></li>{{/each}}</ol>
+    </aside>{{/if}}
   </div>
 </div>

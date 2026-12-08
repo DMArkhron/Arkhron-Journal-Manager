@@ -11,7 +11,7 @@ const t = key => translate(key, game.settings.get(ID, "language"));
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 const NativeJournalSheet = foundry.applications.sheets.journal.JournalEntrySheet;
 const nativeSheets = new WeakMap();
-const ICONS = { text:"fa-file-lines", image:"fa-image", video:"fa-film", pdf:"fa-file-pdf", npc:"fa-user", place:"fa-location-dot", handout:"fa-scroll", other:"fa-file", entry:"fa-book" };
+const ICONS = { text:"fa-file-lines", image:"fa-image", video:"fa-film", pdf:"fa-file-pdf", treasure:"fa-gem", npc:"fa-user", place:"fa-location-dot", handout:"fa-scroll", other:"fa-file", entry:"fa-book" };
 const urlOptions = () => ({ base:document.baseURI, route:path=>foundry.utils.getRoute(path) });
 const mayEdit = entry => Boolean(entry && (game.user.isGM || entry.isOwner));
 const withIcon = row => ({ ...row, icon:ICONS[row.layout] ?? ICONS[row.type] ?? ICONS.entry });
@@ -72,8 +72,7 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     const rows = this.query.trim() ? search(filterRows(visible, criteria), this.query) : browse;
     const entryPages = current ? visible.filter(row => row.entryId === current.entryId && row.pageId) : [];
     const reading = current?.pageId ? current : entryPages[0];
-    const pageIndex = entryPages.findIndex(row => row.key === reading?.key);
-    const pages = entryPages.map(row => ({ ...row, active: row.key === reading?.key }));
+    const pages = entryPages.map(row => ({ ...withIcon(row), active: row.key === reading?.key }));
     const target = resolveTarget(game.journal, reading ?? current, game.user);
     const urls = urlOptions();
     const profile = readHandout(target?.page);
@@ -84,10 +83,10 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
       query: this.query, listTitle: t(this.query.trim() ? "results" : this.panel), rows:rows.map(withIcon),
       focusMode:this.focusMode, canCreate:Boolean(game.user.isGM), canShow:Boolean(game.user.isGM && target?.page),
       canAdd:mayEdit(target?.entry), canEdit:mayEdit(target?.page ?? target?.entry),
-      previous:entryPages[pageIndex - 1]?.key, next:entryPages[pageIndex + 1]?.key,
       readingKind:reading && t(reading.layout || reading.type),
       readingIcon:reading && (ICONS[reading.layout] ?? ICONS[reading.type] ?? ICONS.other),
       profileLayout:profile?.layout, profileEmpty,
+      profilePrice:profile?.layout === "treasure" ? profile.subtitle : "",
       typeOptions: [["",t("allTypes")], ...[...PAGE_TYPES, ...LAYOUT_TYPES].map(type => [type,t(type)])]
         .map(([value,label]) => ({ value, label, selected:value===this.type })),
       folderOptions: [["*",t("allFolders")], ...[...folders].sort((a,b) => a[1].localeCompare(b[1]))]
@@ -142,7 +141,7 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!data || (key ? !mayEdit(this.valid(key)?.entry) : !game.user.isGM)) return;
     const fields = Object.fromEntries(data);
     const schema = handoutPage(fields, t, urlOptions());
-    if (!schema) return;
+    if (!schema) { ui.notifications.warn(t("actionFailed")); return; }
     if (entry) {
       const [page] = await entry.createEmbeddedDocuments("JournalEntryPage", [schema]);
       if (!page) throw new Error("No journal page was created.");
@@ -241,7 +240,6 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
         this.render();
       });
     }
-    root.querySelector("[data-ajm-page-select]")?.addEventListener("change", event => this.activate(event.target.value, true));
     const reader = root.querySelector("[data-reading-key]");
     if (reader) {
       for (const img of reader.querySelectorAll(".ajm-handout img")) {

@@ -1,5 +1,9 @@
 export const LANGUAGES = { en:"English", "pt-BR":"Português (Brasil)", es:"Español", ru:"Русский", de:"Deutsch", fr:"Français", it:"Italiano" };
 const lines = {
+  treasure:["Treasure","Tesouro","Tesoro","Сокровище","Schatz","Trésor","Tesoro"],
+  price:["Price or estimated value","Preço ou valor estimado","Precio o valor estimado","Цена или оценка","Preis oder Schätzwert","Prix ou valeur estimée","Prezzo o valore stimato"],
+  caption:["Caption","Legenda","Pie de imagen","Подпись","Bildunterschrift","Légende","Didascalia"],
+  profiles:["Handout templates","Modelos de handout","Plantillas de documento","Шаблоны заметок","Handout-Vorlagen","Modèles de document","Modelli di documento"],
   npc:["NPC","NPC","PNJ","НИП","NSC","PNJ","PNG"],
   place:["Location","Local","Lugar","Место","Ort","Lieu","Luogo"],
   handout:["General handout","Handout geral","Documento general","Обычная заметка","Allgemeines Handout","Document général","Documento generico"],

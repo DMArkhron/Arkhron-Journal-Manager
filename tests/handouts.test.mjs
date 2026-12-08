@@ -50,3 +50,17 @@ test("showing a page only targets selected players who are still online", () => 
   assert.deepEqual(selectedRecipients(users,["a","b","a","gm","unknown"]),["a"]);
   assert.deepEqual(selectedRecipients(users,[]),[]);
 });
+
+test("native formats keep their document type and treasure keeps its value", () => {
+  const image = handoutPage({ name:"Photo", layout:"image", image:"worlds/test/pic.webp", caption:"River" }, key=>key, options);
+  assert.deepEqual(image, { name:"Photo", type:"image", src:"worlds/test/pic.webp", image:{ caption:"River" } });
+  for (const type of ["video", "pdf"]) {
+    const src = "worlds/test/media." + (type === "video" ? "webm" : "pdf");
+    assert.deepEqual(handoutPage({ name:"Media", layout:type, [type]:src }, key=>key, options), { name:"Media", type, src });
+  }
+  assert.deepEqual(handoutPage({ name:"Letter", layout:"text", description:"Greetings" }, key=>key, options),
+    { name:"Letter", type:"text", text:{ format:1, content:"<p>Greetings</p>" } });
+  const treasure = handoutPage({ name:"Crown", layout:"treasure", subtitle:"200 gp", notes:"Engraved" }, key=>key, options);
+  assert.equal(treasure.flags["arkhron-journal-manager"].layout, "treasure");
+  assert.match(treasure.text.content, /200 gp/);
+});
