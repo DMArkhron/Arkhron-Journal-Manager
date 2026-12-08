@@ -85,11 +85,13 @@ export function handoutDialog(Dialog, t, entry, folders, icons, { fields = {}, e
     `, t(editing ? "save" : "create"), t("cancel"), true);
 }
 
-export function audienceDialog(Dialog, t, title, users) {
+export function audienceDialog(Dialog, t, title, users, hasImage = false) {
   const options = users.map(user => `<label class="ajm-audience"><input type="checkbox" name="users" value="${escape(user.id)}" checked>
     <span>${escape(user.name)}</span></label>`).join("");
   return form(Dialog, t("show"), `<p class="ajm-dialog-context"><i class="fa-solid fa-book-open" aria-hidden="true"></i> ${escape(title)}</p>
     <fieldset><legend>${escape(t("audience"))}</legend>${options}</fieldset>
+    ${hasImage ? `<label class="ajm-audience"><input type="checkbox" name="image" checked><span>${escape(t("sharePortrait"))}</span></label>` : ""}
+    <label class="ajm-audience"><input type="checkbox" name="grant"><span>${escape(t("grantPage"))}</span></label>
     <label class="ajm-audience"><input type="checkbox" name="force"><span>${escape(t("showWithoutAccess"))}</span></label>`, t("show"), t("cancel"));
 }
 

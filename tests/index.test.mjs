@@ -39,7 +39,8 @@ test("permission changes invalidate targets opened by saved tabs or bookmarks", 
   assert.equal(resolveTarget(entries, target, reader), null);
   pages.get("open").testUserPermission = access(true);
   entry.testUserPermission = access(false);
-  assert.equal(resolveTarget(entries, target, reader), null);
+  assert.equal(resolveTarget(entries, target, reader).page.id, "open");
+  assert.equal(resolveTarget(entries, {entryId:"journal"}, reader), null);
 });
 
 test("workspace restoration deduplicates saved targets and chooses a valid active key", () => {
@@ -65,4 +66,15 @@ test("player text policy removes secret sections before reading text and omits u
     get textContent() { assert.match(selectors[0], /\.secret/); return "Mapa @UUID[JournalEntry.secret]{Título} aberto"; }
   };
   assert.equal(plainText("<section>fixture</section>", false, {createElement:()=>({content})}), "Mapa aberto");
+});
+
+test("a page released individually is listed without its hidden journal or siblings", () => {
+  const { entries, entry } = fixture();
+  entry.testUserPermission = access(false);
+  const index = buildIndex(entries, reader, text => text);
+  assert.equal(index.length, 1);
+  assert.equal(index[0].page, "Cartão");
+  assert.equal(index[0].standalone, true);
+  assert.equal(index[0].entry, "");
+  assert.equal(search(index, "vilão").length, 0);
 });

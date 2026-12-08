@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createJournalHandout, transferJournalPage, handoutPage, selectedRecipients } from "../scripts/handouts.mjs";
+import { createJournalHandout, pageObserverUpdates, transferJournalPage, handoutPage, selectedRecipients } from "../scripts/handouts.mjs";
 
 const options = { base:"https://example.test/game", route:path=>"/"+path };
 test("NPC and location templates use native text pages and keep image, prose and secret notes together", () => {
@@ -101,4 +101,10 @@ test("moving a page preserves its data and keeps the source if deletion fails", 
   await assert.rejects(transferJournalPage(source, page, destination), /Denied/);
   assert.equal(pages.has(page.id), true);
   assert.equal(rolledBack, true);
+});
+
+test("granting enduring access updates only the selected players on the page", () => {
+  const users = [{ id:"chosen" }, { id:"existing" }, { id:"other" }, { id:"gm", isGM:true }];
+  const page = { testUserPermission:user => user.id === "existing" };
+  assert.deepEqual(pageObserverUpdates(page, users, ["chosen", "existing", "gm"], 2), { "ownership.chosen":2 });
 });

@@ -228,3 +228,5 @@
 }
 .ajm-context-menu:popover-open { display:grid; gap:3px; }
 .ajm-context-menu button { display:flex; align-items:center; gap:9px; width:100%; text-align:start; }
+
+.ajm-result-thumbnail { width:24px; height:30px; object-fit:cover; border-radius:3px; }

@@ -32,7 +32,7 @@
       <ul>
         {{#each rows}}<li>
           <button type="button" class="ajm-result" data-action-key="open" data-key="{{key}}" data-ajm-context {{#unless pageId}}data-ajm-entry-drop{{/unless}}>
-            <i class="fa-solid {{icon}} ajm-result-icon" aria-hidden="true"></i>
+            {{#if thumbnail}}<img class="ajm-result-thumbnail" src="{{thumbnail}}" alt="" loading="lazy">{{else}}<i class="fa-solid {{icon}} ajm-result-icon" aria-hidden="true"></i>{{/if}}
             <span class="ajm-result-text"><strong>{{#if page}}{{page}}{{else}}{{entry}}{{/if}}</strong>
               {{#if page}}<small>{{entry}}{{#if folder}} · {{folder}}{{/if}}</small>
               {{else if folder}}<small>{{folder}}</small>{{/if}}

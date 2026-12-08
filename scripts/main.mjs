@@ -1,8 +1,8 @@
-import { buildIndex, search, normalizeWorkspace, resolveTarget, PAGE_TYPES, LAYOUT_TYPES, filterRows, keyOf } from "./index.mjs";
+import { buildIndex, canRead, search, normalizeWorkspace, resolveTarget, PAGE_TYPES, LAYOUT_TYPES, filterRows, keyOf } from "./index.mjs";
 import { LANGUAGES, translate } from "./i18n.mjs";
 import { formatText, mediaUrl, pageContent } from "./reader.mjs";
 import { journalSheet } from "./sheet.mjs";
-import { escape, handoutPage, readHandout, createJournalHandout, transferJournalPage, eligibleRecipients, selectedRecipients } from "./handouts.mjs";
+import { escape, handoutPage, readHandout, createJournalHandout, transferJournalPage, pageObserverUpdates, eligibleRecipients, selectedRecipients } from "./handouts.mjs";
 import { audienceDialog, handoutDialog, movePageDialog, moveFolderDialog } from "./dialogs.mjs";
 
 import { bindJournalMenu, bindPageDrag, folderPath, pageOrderUpdates } from "./organizer.mjs";
@@ -72,7 +72,7 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
       const rank = row => priority.get(row.key) ?? priority.get(keyOf(row.entryId)) ?? Infinity;
       browse.sort((a,b) => rank(a) - rank(b));
     } else {
-      browse = browse.filter(row => this.type || !row.pageId)
+      browse = browse.filter(row => this.type || !row.pageId || row.standalone)
         .sort((a,b) => a.folder.localeCompare(b.folder) || a.entry.localeCompare(b.entry));
     }
     const rows = this.query.trim() ? search(filterRows(visible, criteria), this.query) : browse;
@@ -86,7 +86,10 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     const profileEmpty = profile && !(profile.subtitle || profile.description || profile.notes ||
       (game.user.isGM && profile.secret) || mediaUrl(profile.image, urls.base, urls.route));
     return {
-      query: this.query, listTitle: t(this.query.trim() ? "results" : this.panel), rows:rows.map(withIcon),
+      query: this.query, listTitle: t(this.query.trim() ? "results" : this.panel), rows:rows.map(row => {
+        const doc = row.pageId && resolveTarget(game.journal, row, game.user)?.page;
+        return { ...withIcon(row), thumbnail:doc && this.pageImage(doc, urls) };
+      }),
       focusMode:this.focusMode, canCreate:Boolean(game.user.isGM), canShow:Boolean(game.user.isGM && target?.page),
       canAdd:mayEdit(target?.entry), canEdit:mayEdit(target?.page ?? target?.entry), canDeletePage:mayEdit(target?.page),
       readingKind:reading && t(reading.layout || reading.type),
@@ -319,16 +322,33 @@ class JournalWorkspace extends HandlebarsApplicationMixin(ApplicationV2) {
     return openJournal(entry, page?.id);
   }
 
+  pageImage(page, { base, route } = urlOptions()) {
+    return mediaUrl(page.type === "image" ? page.src : readHandout(page)?.image, base, route);
+  }
+
   async showPage(key) {
     if (!game.user.isGM) return;
     const page = this.valid(key)?.page;
     if (!page) return;
     const users = eligibleRecipients(game.users);
     if (!users.length) { ui.notifications.info(t("noPlayers")); return; }
-    const result = await audienceDialog(DialogV2, t, page.name, users);
-    if (!result || !game.user.isGM || !this.valid(key)?.page) return;
+    const image = this.pageImage(page);
+    const result = await audienceDialog(DialogV2, t, page.name, users, Boolean(image));
+    if (!result || !game.user.isGM || this.valid(key)?.page !== page) return;
     const selected = selectedRecipients(game.users, result.getAll("users"));
-    if (selected.length) await foundry.documents.collections.Journal.show(page, { users:selected, force:result.has("force") });
+    if (!selected.length) return;
+    if (result.has("grant")) {
+      const updates = pageObserverUpdates(page, game.users, selected, CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER);
+      if (Object.keys(updates).length) await page.update(updates);
+    }
+    const force = result.has("force");
+    if (image && result.has("image")) {
+      const popout = new foundry.applications.apps.ImagePopout({ src:image, uuid:page.uuid, window:{title:page.name} });
+      return popout.shareImage({ image, title:page.name, uuid:page.uuid, users:selected });
+    }
+    const recipients = selected.filter(id => force || canRead(page, game.users.get(id)));
+    if (recipients.length) await foundry.documents.collections.Journal.show(page, { users:recipients, force });
+    else ui.notifications.warn(t("noPageAccess"));
   }
 
   async openImage(key, element) {

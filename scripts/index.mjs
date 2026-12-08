@@ -11,7 +11,7 @@ export function canRead(document, user) {
 
 export function resolveTarget(entries, target, user) {
   const entry = entries.get(target?.entryId);
-  if (!canRead(entry, user)) return null;
+  if (!entry || (!target.pageId && !canRead(entry, user))) return null;
   const page = target.pageId ? entry.pages.get(target.pageId) : null;
   if (target.pageId && !canRead(page, user)) return null;
   return { entry, page };
@@ -28,16 +28,17 @@ export function plainText(html, isGM, dom = document) {
 export function buildIndex(entries, user, toText = plainText) {
   const rows = [];
   for (const entry of entries) {
-    if (!canRead(entry, user)) continue;
+    const entryReadable = canRead(entry, user);
     const folder = entry.folder?.name ?? "";
     const folderId = entry.folder?.id ?? "";
-    rows.push({ entryId: entry.id, pageId: "", key: keyOf(entry.id), entry: entry.name, page: "", folder, folderId, text: "" });
+    if (entryReadable) rows.push({ entryId: entry.id, pageId: "", key: keyOf(entry.id), entry: entry.name, page: "", folder, folderId, text: "" });
     for (const page of [...entry.pages].sort((a,b) => (a.sort ?? 0) - (b.sort ?? 0))) {
       if (!canRead(page, user)) continue;
       const text = page.type === "text" && typeof page.text?.content === "string" ? toText(page.text.content, user.isGM) : "";
       rows.push({
         entryId: entry.id, pageId: page.id, key: keyOf(entry.id, page.id),
-        entry: entry.name, page: page.name, folder, folderId, text,
+        entry: entryReadable ? entry.name : "", page: page.name, folder:entryReadable ? folder : "", folderId:entryReadable ? folderId : "", text,
+        standalone:!entryReadable,
         type: PAGE_TYPES.includes(page.type) ? page.type : "other",
         layout: page.getFlag?.("arkhron-journal-manager","layout")
       });

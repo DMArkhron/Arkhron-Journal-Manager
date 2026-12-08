@@ -1,3 +1,4 @@
+import { canRead } from "./index.mjs";
 import { mediaUrl } from "./reader.mjs";
 import { LANGUAGES, translate } from "./i18n.mjs";
 
@@ -141,4 +142,10 @@ export async function transferJournalPage(source, page, destination) {
     throw error;
   }
   return created;
+}
+
+export function pageObserverUpdates(page, users, recipients, level) {
+  const selected = new Set(recipients);
+  return Object.fromEntries([...users].filter(user => selected.has(user.id) && !user.isGM && !canRead(page, user))
+    .map(user => [`ownership.${user.id}`, level]));
 }
