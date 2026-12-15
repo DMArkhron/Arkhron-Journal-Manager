@@ -1,26 +1,66 @@
-# Arkhron - Journal Manager
+# 📖 Arkhron — Journal Manager — Foundry VTT
 
-A journal workspace for Foundry VTT V14, designed for any game system and launched from the Arkhron Hub.
+Leia, encontre e compartilhe diários nativos do Foundry em uma área de trabalho com abas.
 
-## Installation
+## ✨ Por que usar?
 
-Paste the [manifest URL](https://raw.githubusercontent.com/DMArkhron/Arkhron-Journal-Manager/main/module.json) into **Add-on Modules → Install Module**. Enable **Arkhron Hub** (0.8.5 or later) and **Arkhron - Journal Manager** in your world. Use the book icon in the Hub to open the workspace.
+Encontre anotações durante a sessão e compartilhe a página certa com as permissões do Foundry.
 
-- Search world journal and page names, folder names and plain text from native text pages. A search shows up to 80 results.
-- Filter the library, bookmarks, recent pages and search by folder and page type (text, image, video, PDF or other).
-- The module registers an Arkhron JournalEntry sheet as the default for ordinary world journal opens. Existing custom sheet selections can be changed in Foundry's sheet configuration. When another module supplies a default JournalEntry sheet, select Arkhron there. To use the native default again, disable **Use as the default journal reader** and reload.
-- Use the library, bookmarks and recent views to open workspace tabs. Tabs and history are kept per world and user in the current browser or client.
-- Select a journal to open its first readable page. The reader displays formatted text, embedded images and videos, native image pages with captions, and native video pages with playback controls. YouTube and Vimeo use embedded players. Use **Open in Foundry** to open the native journal.
-- Use **New handout** or **Add page** for NPC, Location and General templates. Templates save as native text pages with an image, description, template-specific details and optional GM notes. Use **Edit** to reopen a template form with its current content, or to open the native page editor for rich text and media pages. A journal with no readable pages offers **Add page** to its owner.
-- Click an image to open Foundry's native image popout with its sharing controls. **Show players** opens a recipient picker for the current page and sends through Foundry's journal API. The GM chooses explicitly whether to include players with no existing page access.
-- Use the page selector and previous/next controls to navigate. **Reading mode** hides the library.
-- The workspace respects Foundry document permissions and excludes secret sections from player previews and search. Compendiums are outside the world search.
-- English is the default. Choose Brazilian Portuguese, Spanish, Russian, German, French or Italian in module settings.
+## 🎯 Principais recursos
 
-## Verify
+- 🔎 **Busca e filtros** — Pesquise títulos e texto de páginas acessíveis e filtre por pasta ou tipo.
+- 📚 **Biblioteca pessoal** — Abra abas, favoritos e páginas recentes em um espaço por usuário e mundo.
+- 📝 **Modelos de handout** — Crie páginas de NPC, local ou conteúdo geral como documentos nativos.
+- 🖼️ **Leitor de mídia** — Exiba texto, imagens, vídeos e controles nativos de visualização.
+- 👥 **Compartilhamento por página** — Escolha os jogadores no recurso **Mostrar aos jogadores**.
 
-Run `node --test tests/*.test.mjs` for the permission, search and workspace tests. For a Foundry acceptance test, give a player access to a handout and restrict a second page of the same journal to the GM. Add the same keyword to both pages. As the player, check that the search shows only the handout and that a previously bookmarked page no longer opens when its permission is revoked.
+## ⚙️ Compatibilidade
 
-### Individually shared pages
+| Requisito | Versão |
+| --- | --- |
+| Foundry VTT | 14 |
+| Arkhron — Journal Manager | 0.4.12 |
+| [Arkhron Hub](https://github.com/DMArkhron/Arkhron-Hub) | 0.8.5 ou superior |
 
-When a player can observe a page but cannot open its parent journal, the native Journals sidebar lists a shortcut under its original journal name. The shortcut uses live page ownership and disappears when access is revoked. Previous versions' generated copies are hidden and their access is reset by the active GM. The original journals and pages are preserved. In **Show to players**, images always use the Foundry viewer and the persistent-access option grants access to the selected page.
+## 📦 Instalação
+
+1. Na tela inicial do Foundry, abra **Módulos Adicionais → Instalar Módulo**.
+2. Cole o endereço abaixo no campo **Manifest URL**.
+3. Clique em **Instalar** e aguarde o download.
+4. Abra o mundo e ative o **Arkhron Hub** e o **Arkhron — Journal Manager** em **Gerenciar Módulos**.
+
+```text
+https://raw.githubusercontent.com/DMArkhron/Arkhron-Journal-Manager/main/module.json
+```
+
+### Instalação manual
+
+1. Baixe o [ZIP da versão 0.4.12](https://raw.githubusercontent.com/DMArkhron/Arkhron-Journal-Manager/main/dist/arkhron-journal-manager-v0.4.12.zip).
+2. Com o Foundry fechado, extraia o conteúdo para `Data/modules/arkhron-journal-manager`.
+3. Confira se o manifesto está em `Data/modules/arkhron-journal-manager/module.json`.
+4. Abra o Foundry e ative o módulo no mundo.
+
+## 🎮 Primeiros passos
+
+- Abra o ícone de livro no Hub e selecione um diário.
+- Use **Novo handout** ou **Adicionar página** para escolher um modelo.
+- Para voltar ao leitor nativo como padrão, desative a opção correspondente nas configurações e recarregue.
+
+A busca do mundo respeita permissões e exclui trechos secretos dos jogadores. Páginas compartilhadas individualmente aparecem sob o diário original enquanto houver acesso. Testes: `node --test tests/*.test.mjs`.
+
+## 🔄 Atualizações
+
+Use **Atualizar** em **Módulos Adicionais** na tela inicial do Foundry. Confira a compatibilidade do manifesto e consulte as [releases](https://github.com/DMArkhron/Arkhron-Journal-Manager/releases) quando houver notas da versão.
+
+## 🐛 Problemas e sugestões
+
+Abra uma [**Issue**](https://github.com/DMArkhron/Arkhron-Journal-Manager/issues) e inclua, quando possível:
+
+- As versões do Foundry, do sistema de jogo e do módulo.
+- Os passos para reproduzir o problema.
+- Uma captura de tela ou mensagem relevante.
+- Os outros módulos ativos no mundo.
+
+## 👤 Créditos
+
+**Desenvolvido por DM Arkhron** como módulo independente para o Foundry VTT.
