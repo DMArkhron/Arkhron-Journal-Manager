@@ -18,8 +18,8 @@ Encontre anotações durante a sessão e compartilhe a página certa com as perm
 
 | Requisito | Versão |
 | --- | --- |
-| Foundry VTT | 14 |
-| Arkhron — Journal Manager | 0.4.12 |
+| Foundry VTT | 13.341 até V14 (faixa declarada no manifesto) |
+| Arkhron — Journal Manager | 0.4.13 |
 | [Arkhron Hub](https://github.com/DMArkhron/Arkhron-Hub) | 0.8.5 ou superior |
 
 ## 📦 Instalação
@@ -35,7 +35,7 @@ https://raw.githubusercontent.com/DMArkhron/Arkhron-Journal-Manager/main/module.
 
 ### Instalação manual
 
-1. Baixe o [ZIP da versão 0.4.12](https://raw.githubusercontent.com/DMArkhron/Arkhron-Journal-Manager/main/dist/arkhron-journal-manager-v0.4.12.zip).
+1. Baixe o [ZIP da versão 0.4.13](https://github.com/DMArkhron/Arkhron-Journal-Manager/releases/download/v0.4.13/arkhron-journal-manager-v0.4.13.zip).
 2. Com o Foundry fechado, extraia o conteúdo para `Data/modules/arkhron-journal-manager`.
 3. Confira se o manifesto está em `Data/modules/arkhron-journal-manager/module.json`.
 4. Abra o Foundry e ative o módulo no mundo.
