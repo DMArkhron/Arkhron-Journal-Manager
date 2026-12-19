@@ -1,5 +1,7 @@
 # 📖 Arkhron — Journal Manager — Foundry VTT
 
+[Português (Brasil)](README.md) · [English](README-EN.md) · [Español](README-ES.md) · [Русский](README-RU.md) · [Deutsch](README-DE.md) · [Français](README-FR.md) · [Italiano](README-IT.md)
+
 Leia, encontre e compartilhe diários nativos do Foundry em uma área de trabalho com abas.
 
 ## ✨ Por que usar?
