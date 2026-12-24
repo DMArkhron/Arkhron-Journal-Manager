@@ -25,3 +25,11 @@ https://raw.githubusercontent.com/DMArkhron/Arkhron-Journal-Manager/main/module.
 - [Paquete ZIP](https://github.com/DMArkhron/Arkhron-Journal-Manager/releases/download/v0.4.13/arkhron-journal-manager-v0.4.13.zip)
 - [GitHub Releases](https://github.com/DMArkhron/Arkhron-Journal-Manager/releases)
 - [Problemas y sugerencias](https://github.com/DMArkhron/Arkhron-Journal-Manager/issues)
+
+## Licencia
+
+[Licencia Arkhron de acceso y distribución gratuitos v1.0](LICENSES/Arkhron.es.md)
+
+Se permite el uso en partidas de pago o por encargo. La venta de copias y el cobro por acceder al módulo o sistema requieren autorización. Estos términos se aplican a los materiales originales de DM Arkhron. Se mantienen las licencias de terceros y los términos de las versiones ya distribuidas.
+
+[Português (Brasil)](LICENSE.md) · [English](LICENSES/Arkhron.en.md) · [Español](LICENSES/Arkhron.es.md) · [Русский](LICENSES/Arkhron.ru.md) · [Deutsch](LICENSES/Arkhron.de.md) · [Français](LICENSES/Arkhron.fr.md) · [Italiano](LICENSES/Arkhron.it.md)
